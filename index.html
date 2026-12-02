@@ -7,7 +7,7 @@
 </head>
 <body>
 <div class="app-shell">
-<header class="topbar"><div class="brand"><div class="brand-mark">BB</div><div><b>BIG BROTHER</b><span>24 · CUSTOM SIMULATOR</span></div></div><div class="top-actions"><button id="backToSetupBtn" class="ghost">Cast Setup</button></div></header>
+<header class="topbar"><div class="brand"><div class="brand-mark">BB</div><div><b>BIG BROTHER</b><span>25 · CUSTOM SIMULATOR</span></div></div><div class="top-actions"><button id="backToSetupBtn" class="ghost">Cast Setup</button></div></header>
 <main>
 <section id="setupView">
   <div class="setup-hero"><div><span class="eyebrow">CUSTOM BRANTSTEELE-STYLE SIMULATOR</span><h1>Build Your BB25 Season</h1><p>Build your custom cast, portraits, ratings, relationships and alliances — then run the full BB25 season, BB Multiverse twists included, one event at a time.</p></div><div class="hero-actions"><button id="loadDemoBtn">Load Demo Cast</button><button id="simulateBtn" class="primary">Simulate Season</button></div></div>
@@ -34,8 +34,20 @@
   <section class="section-heading"><div><h2>Custom Alliances</h2><p>Create alliances that exist from the start of the season. Multiple overlapping alliances are supported.</p></div></section><section class="setup-social-panel"><div id="allianceSetup"></div></section>
 
   <section class="section-heading"><div><h2>BB Multiverse Twists</h2><p>These run automatically during simulation — no setup needed.</p></div></section>
-  <section class="settings-panel"><div class="settings-grid" style="grid-template-columns:1fr"><p><strong>Premiere Nomination Competitions &amp; HOH Save (Week 1):</strong> four Multiverse-themed competitions each auto-nominate a loser before HOH is even crowned; the winning HOH then saves two of the four.</p><p><strong>The Seventeenth Houseguest:</strong> a surprise 17th houseguest joins after the premiere, safe from the first round of nominations.</p><p><strong>The Nether Region (Weeks 2-6):</strong> the HOH runner-up sends a houseguest to safety each week — but that houseguest can't play the week's Veto.</p><p><strong>BB Power of Invincibility (Week 4):</strong> a secret competition whose winner can reverse one of the next two evictions.</p><p><strong>Humili-Week (Week 6):</strong> the nomination ceremony gets a pie-in-the-face reskin.</p><p><strong>Scary Week Double Eviction &amp; BB Zombies (Weeks 7-8):</strong> both evictees become Zombies and return for a no-competition week before facing off for the right to fully return.</p><p><strong>Classic Jury of Seven (from Week 7):</strong> a smaller, old-school jury.</p><p><strong>BB Comic-Week (Week 11):</strong> an invisible HOH plus a second, fully separate Veto competition.</p><p><strong>Second Double Eviction (Week 12):</strong> an ordinary double-eviction night.</p></div></section>
-  <section class="settings-panel"><div class="settings-grid" style="grid-template-columns:1fr"><p><strong>Backstage Boss (Week 1):</strong> a random houseguest draws safety and sits out all competitions; the HOH's target and two Backstage Pass houseguests may face a Hit the Road duel.</p><p><strong>Festie Besties (Week 3+):</strong> houseguests pair up (or form one trio); nominations, Veto and eviction all run on whole Bestie groups from then on.</p><p><strong>Split House Double Eviction (Week 7):</strong> the house splits into two groups that each run a full HOH → Veto → eviction cycle the same night.</p></div></section>
+  <section class="settings-panel"><div class="settings-grid" style="grid-template-columns:1fr">
+<p><strong>Premiere Nomination Competitions &amp; HOH Save (Week 1):</strong> Houseguests 1–16 split into four groups of four (two all-female, two all-male). Each group's loser is automatically nominated before an HOH is crowned; the Week 1 HOH then saves two of the four.</p>
+<p><strong>The Seventeenth HouseGuest (Houseguest 17):</strong> stays out of the house until the premiere night competitions are over, then is revealed and joins the game (including the first HOH competition).</p>
+<p><strong>Week 1 Expulsion:</strong> after the Veto ceremony and before the live eviction, one of the original sixteen — never the 17th houseguest, the HOH or a nominee — is expelled. The live vote still takes place.</p>
+<p><strong>Snot-a-Winner &amp; Cock-a-Doodle Zoom (Week 3):</strong> the HOH is snotted for 24 hours and must pick a houseguest to join them each time; the Veto winner wears a superhero chicken costume for a week.</p>
+<p><strong>The Nether Region (Week 2):</strong> the HOH runner-up is trapped, then sends a houseguest who is safe for the week; that houseguest sends one more, who is ineligible for the Veto.</p>
+<p><strong>BB Power of Invincibility (Week 4):</strong> four fan-chosen houseguests secretly compete (Power Path); the winner can bring back one of the next two evictees, including themselves.</p>
+<p><strong>Humili-Week (Week 6):</strong> everyone but the HOH is a Have-Not, the Stink-o-meter can trigger gas masks, and the HOH names safe houseguests by pieing them.</p>
+<p><strong>Scary Week Double Eviction &amp; BB Zombies (Weeks 7–8):</strong> both Day 51 evictees become Zombies; Week 8 has no HOH or Veto while they compete to return.</p>
+<p><strong>Classic Jury of Seven (from Week 7).</strong></p>
+<p><strong>BB Comic-Week (Week 11):</strong> a secret HOH (Power of Invisibility) and two Vetoes (Power of Multiplicity).</p>
+<p><strong>Second Double Eviction (Week 12).</strong> The season runs 14 weeks and ends with the three-part Final HOH.</p>
+</div>
+</section>
 </section>
 
 <section id="seasonView" class="hidden">
@@ -52,6 +64,6 @@
   </div>
 </section>
 </main><div id="toast" class="toast"></div>
-<script src="data/bb25-config.js"></script><script src="engine/game-state.js"></script><script src="engine/competitions.js"></script><script src="engine/relationships.js"></script><script src="engine/season-engine.js"></script><script src="engine/live-feeds.js"></script><script src="app.js?v=20260920-bb25-v1"></script>
+<script src="data/bb25-config.js"></script><script src="engine/game-state.js"></script><script src="engine/competitions.js"></script><script src="engine/relationships.js"></script><script src="engine/season-engine.js"></script><script src="engine/live-feeds.js"></script><script src="app.js?v=20261201-bb25-v2"></script>
 </div></body></html>
 
