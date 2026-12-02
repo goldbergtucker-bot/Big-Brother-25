@@ -1,5 +1,5 @@
 /*
- * BIG BROTHER 23 CUSTOM SIMULATOR — DETAILED DAILY LIVE FEEDS (V22)
+ * BIG BROTHER 25 CUSTOM SIMULATOR — DETAILED DAILY LIVE FEEDS (V22)
  *
  * Optional presentation/story layer. It never changes competitions, nominees,
  * veto decisions, eviction votes, powers, placements, or the winner.
