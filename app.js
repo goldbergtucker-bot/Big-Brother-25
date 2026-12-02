@@ -86,20 +86,22 @@
   }
 
   function competitionCard(entry) {
-    // Always resolve the official competition directly from the BB25 schedule
-    // as a fallback. This makes the description independent of which event
-    // renderer created the history record.
+    // Resolve the official competition from the BB25 schedule as a fallback.
     const c = entry.competition || {};
-    const official = BB25_CONFIG.competitionSchedule?.find(x => Number(x.week) === Number(entry.week) && x.type === entry.type);
+    const official = BB25_CONFIG.competitionSchedule?.find(x => Number(x.week) === Number(entry.week) && x.type === (c.type || entry.type));
     const nameValue = c.name || c.label || official?.name;
     if(!nameValue) return "";
     const description = c.description || official?.description || "";
-    const category = c.category || official?.category || "general";
-    const type = entry.type === "veto" ? "POWER OF VETO" : entry.type?.includes("hoh") ? "HEAD OF HOUSEHOLD" : entry.type === "wildcard" ? "WILDCARD" : entry.type?.includes("final-hoh") ? "FINAL HOH" : "COMPETITION";
+    const kind = c.kind || official?.kind || c.category || official?.category || "general";
+    const universe = c.universe || official?.universe || "";
+    const day = c.day || official?.day || "";
+    const wt = c.wikiType || official?.wikiType || "";
+    const kicker = {Nomination:"NOMINATION COMPETITION",HOH:(String(entry.type).includes("final-hoh")?"FINAL HOH":"HEAD OF HOUSEHOLD"),POV:"POWER OF VETO",Invincibility:"POWER OF INVINCIBILITY","Re-Entry":"RE-ENTRY COMPETITION",Luxury:"LUXURY COMPETITION"}[wt]
+      || (entry.type === "veto" ? "POWER OF VETO" : String(entry.type||"").includes("hoh") ? "HEAD OF HOUSEHOLD" : "COMPETITION");
     return `<section class="competition-card">
-      <div class="competition-top"><span class="competition-kicker">${esc(type)}</span><span class="official-badge">REAL BB25 COMPETITION</span></div>
+      <div class="competition-top"><span class="competition-kicker">${esc(kicker)}</span><span class="official-badge">REAL BB25 COMPETITION</span></div>
       <h3>${esc(nameValue)}</h3>
-      <div class="competition-meta"><span>${esc(String(category).toUpperCase())}</span><span>WEEK ${esc(entry.week)}</span></div>
+      <div class="competition-meta"><span>${esc(String(kind).toUpperCase())}</span>${universe?`<span>${esc(String(universe).toUpperCase())}</span>`:""}<span>WEEK ${esc(entry.week)}${day?` · DAY ${esc(day)}`:""}</span></div>
       <p>${esc(description)}</p>
     </section>`;
   }
@@ -165,13 +167,13 @@
     // and description. The POV event still shows only the winner portrait
     // beneath the card, rather than the full POV field.
     let body = competitionCard(entry);
-    if (["nominations","pov-players","veto-ceremony"].includes(entry.type)) body += targetPanel(d, view);
+    if (["nominations","pov-players","pov-players-multiplicity","veto-ceremony"].includes(entry.type)) body += targetPanel(d, view);
     if (entry.type === "premiere-nomination") {
       const winner = byId(view, d.winnerId);
       const loser = byId(view, d.evictedId);
       const pool = (d.participants||[]).map(id=>byId(view,id)).filter(Boolean);
       body += `<section class="wildcard-panel">
-        <div class="wildcard-heading"><span class="ceremony-label">${esc(entry.title||"PREMIERE NOMINATION COMPETITION")}</span><p>${esc((entry.lines||[])[0]||"")}</p></div>
+        <div class="wildcard-heading"><span class="ceremony-label">${esc(entry.title||"PREMIERE NOMINATION COMPETITION")}</span><p>${esc((entry.lines||[]).join(" "))}</p></div>
         <div class="wildcard-competitors">${pool.map(h=>`<div class="wildcard-team">${card(h,h.id===winner?.id?"WINNER":h.id===loser?.id?"NOMINATED":"")}</div>`).join("")}</div>
       </section>`;
       return body;
@@ -188,7 +190,7 @@
     if (entry.type === "seventeenth-houseguest") {
       const hgst = byId(view, d.winnerId);
       body += `<section class="wildcard-panel">
-        <div class="wildcard-heading"><span class="ceremony-label">THE SEVENTEENTH HOUSEGUEST</span><p>${esc((entry.lines||[])[0]||"")}</p></div>
+        <div class="wildcard-heading"><span class="ceremony-label">THE SEVENTEENTH HOUSEGUEST</span><p>${esc((entry.lines||[]).join(" "))}</p></div>
         ${hgst?`<div class="wildcard-result">${card(hgst,"JOINS THE GAME")}</div>`:""}
       </section>`;
       return body;
@@ -196,8 +198,8 @@
     if (entry.type === "nether-region") {
       const pool = (d.participants||[]).map(id=>byId(view,id)).filter(Boolean);
       body += `<section class="wildcard-panel">
-        <div class="wildcard-heading"><span class="ceremony-label">THE NETHER REGION</span><p>${esc((entry.lines||[])[0]||"")}</p></div>
-        <div class="wildcard-competitors">${pool.map((h,i)=>`<div class="wildcard-team">${card(h,i===0?"SENDS":"SENT — SAFE")}</div>`).join("")}</div>
+        <div class="wildcard-heading"><span class="ceremony-label">THE NETHER REGION</span><p>${esc((entry.lines||[]).join(" "))}</p></div>
+        <div class="wildcard-competitors">${pool.map((h,i)=>`<div class="wildcard-team">${card(h,(d.labels||["SENDS","SENT — SAFE"])[i]||"")}</div>`).join("")}</div>
       </section>`;
       return body;
     }
@@ -245,9 +247,25 @@
       </section>`;
       return body;
     }
+    if (entry.type === "expulsion") {
+      const out = byId(view, d.evictedId);
+      body += `<section class="wildcard-panel">
+        <div class="wildcard-heading"><span class="ceremony-label">EXPELLED FROM THE HOUSE</span><p>${esc((entry.lines||[]).join(" "))}</p></div>
+        ${out?`<div class="wildcard-result">${card(out,"EXPELLED")}</div>`:""}
+      </section>`;
+      return body;
+    }
+    if (entry.type === "multiverse-note") {
+      const pool = (d.participants||[]).map(id=>byId(view,id)).filter(Boolean);
+      body += `<section class="wildcard-panel">
+        <div class="wildcard-heading"><span class="ceremony-label">${esc(entry.label||entry.title||"BB MULTIVERSE")}</span><p>${esc((entry.lines||[]).join(" "))}</p></div>
+        ${pool.length?`<div class="wildcard-competitors">${pool.map(h=>`<div class="wildcard-team">${card(h,h.id===d.winnerId?"AFFECTED":"")}</div>`).join("")}</div>`:""}
+      </section>`;
+      return body;
+    }
     if (entry.type === "eviction-voting") {
       const votes = d.votes || view?.evictionVotes || [];
-      body += `<div class="vote-list">${votes.map(v=>{const voter=byId(view,v.voterId),target=byId(view,v.targetId);return `<div class="vote-row"><div class="vote-person">${portrait(voter,"vote-portrait")}<strong>${esc(displayName(voter))}</strong></div><div class="vote-arrow">VOTES TO EVICT</div><div class="vote-person target">${portrait(target,"vote-portrait")}<strong>${esc(displayName(target))}</strong></div></div>`}).join("")}</div>`;
+      body += `<div class="vote-list">${votes.map(v=>{const voter=byId(view,v.voterId),target=byId(view,v.targetId);return `<div class="vote-row"><div class="vote-person">${portrait(voter,"vote-portrait")}<strong>${esc(displayName(voter))}</strong></div><div class="vote-arrow">${v.tieBreak?"HOH TIE-BREAK · VOTES TO EVICT":"VOTES TO EVICT"}</div><div class="vote-person target">${portrait(target,"vote-portrait")}<strong>${esc(displayName(target))}</strong></div></div>`}).join("")}</div>`;
       return body;
     }
     if (entry.type === "jury-vote") {
@@ -262,6 +280,7 @@
       const tieBreaker= d.tieBreakVoteId ? byId(view,d.tieBreakVoteId) : null;
       let voteLine;
       if (nomineeIds.length <= 2) {
+        // The HOH's tie-break vote is counted (e.g. 2-1, never 1-1).
         let a = Number(d.evictedVoteCount ?? NaN);
         let b = Number(d.stayVoteCount ?? NaN);
         if (!Number.isFinite(a) || !Number.isFinite(b)) {
@@ -269,13 +288,12 @@
           const stayId = nomineeIds.find(id => id !== evicted?.id);
           b = stayId ? Number(counts[stayId] || 0) : 0;
         }
-        voteLine = `By a vote of <strong>${a} to ${b}</strong>, ${esc(displayName(evicted))}, you have been evicted.`;
+        voteLine = `By a vote of <strong>${a}-${b}</strong>, ${esc(displayName(evicted))}, you have been evicted.`;
       } else {
-        // Group block of 3+ (Festie Besties): show the full tally rather than a binary count.
         const tallyText = nomineeIds.map(id => `${esc(displayName(byId(view,id)))}: ${Number(counts[id]||0)}`).join(" · ");
         voteLine = `By a house vote (${tallyText}), ${esc(displayName(evicted))}, you have been evicted.`;
       }
-      body += `<div class="eviction-result">${evicted ? card(evicted,"EVICTED") : ""}<div class="eviction-vote-count">${voteLine}${tieBreaker ? ` <div class="tie-break-note"><strong>HOH TIE-BREAKER:</strong> ${esc(displayName(tieBreaker))} was evicted by ${esc(displayName(byId(view,d.hohId)))}.</div>` : ""}</div></div>`;
+      body += `<div class="eviction-result">${evicted ? card(evicted,"EVICTED") : ""}<div class="eviction-vote-count">${voteLine}${tieBreaker ? ` <div class="tie-break-note"><strong>HOH TIE-BREAKER:</strong> ${esc(displayName(byId(view,d.hohId)))} broke the tie and voted to evict ${esc(displayName(tieBreaker))}.</div>` : ""}</div></div>`;
       return body;
     }
     const players = findPlayers(entry,view);
@@ -309,7 +327,7 @@
         ${combinedTop ? `<div class="ceremony-arrow">▼</div>` : ""}
         <div class="ceremony-role-section"><div class="ceremony-label">${combinedTop ? "FINAL NOMINEES" : (d.vetoUsed ? "FINAL NOMINEES" : "NOMINEES")}</div><div class="ceremony-players">${nominees.map(h=>card(h,"NOMINEE")).join("")}</div></div>
       </div>`;
-    } else if (entry.type === "pov-players") {
+    } else if (entry.type === "pov-players" || entry.type === "pov-players-multiplicity") {
       const hoh = byId(view, d.hohId);
       const nomineeIds = d.nomineeIds || [];
       const nominees = nomineeIds.map(id=>byId(view,id)).filter(Boolean);
@@ -331,11 +349,7 @@
         : (Array.isArray(entry.winnerIds) && entry.winnerIds.length ? entry.winnerIds : [d.winnerId || entry.winnerId || entry.competition?.winner?.id]);
       const winners = winnerIds.map(id=>byId(view,id)).filter(Boolean);
       if (winners.length) {
-        // Festie Besties are active only during Weeks 3–5. When the Veto is
-        // won by a Bestie group, show the entire winning group together.
-        const povRole = Number(entry.week) >= 3 && Number(entry.week) <= 5 && (d.winnerIds?.length || entry.winnerIds?.length)
-          ? "FESTIE BESTIES"
-          : (Number(entry.week) >= 3 && Number(entry.week) <= 5 ? "FESTIE BESTIE" : "POV WINNER");
+        const povRole = "POV WINNER";
         body += `<div class="hero-players veto-winner-only">${winners.map(w=>card(w,povRole)).join("")}</div>`;
       }
     } else if (entry.type === "wildcard") {
@@ -370,7 +384,9 @@
     eventCounter.textContent=`${index+1} / ${history.length}`;
   }
   function statusBadge(h,view){
-    if(!h.active){if(h.placement===1)return `<span class="pill winner">WINNER</span>`;if(h.placement===2)return `<span class="pill runner">RUNNER-UP</span>`;if(h.juryMember)return `<span class="pill jury">JURY · ${ordinal(h.placement)}</span>`;return `<span class="pill out">${ordinal(h.placement)}</span>`;}
+    if(h.unrevealed)return "";
+    if(h.expelled)return `<span class="pill out">EXPELLED</span>`;
+    if(!h.active){if(h.zombie)return `<span class="pill out">BB ZOMBIE</span>`;if(h.placement===1)return `<span class="pill winner">WINNER</span>`;if(h.placement===2)return `<span class="pill runner">RUNNER-UP</span>`;if(h.juryMember)return `<span class="pill jury">JURY · ${ordinal(h.placement)}</span>`;return `<span class="pill out">${ordinal(h.placement)}</span>`;}
     if(view?.currentHOH===h.id)return `<span class="pill hoh">HOH</span>`;
     if(view?.nominees?.includes(h.id))return `<span class="pill nom">NOMINATED</span>`;
     if(view?.povPlayers?.includes(h.id))return `<span class="pill pov">POV</span>`;
@@ -378,7 +394,7 @@
   }
   function renderMemory(view=history[pointer]?.snapshot || null){
     const source=view?.houseguests||history[0]?.snapshot?.houseguests||state.houseguests.map(h=>({...h,active:true,evicted:false,juryMember:false,placement:null}));
-    const active=source.filter(h=>h.active), out=source.filter(h=>!h.active).sort((a,b)=>(a.placement||99)-(b.placement||99));
+    const active=source.filter(h=>h.active&&!h.unrevealed), out=source.filter(h=>!h.active&&!h.unrevealed).sort((a,b)=>(a.placement||99)-(b.placement||99));
     memoryWall.innerHTML=`<div class="wall-section"><h3>IN THE HOUSE · ${active.length}</h3><div class="memory-grid">${active.map(h=>`<div class="memory-card">${portrait(h,"memory-portrait")}<div>${esc(name(h))}</div>${statusBadge(h,view)}</div>`).join("")}</div></div><div class="wall-section"><h3>ELIMINATED</h3><div class="memory-grid eliminated">${out.map(h=>`<div class="memory-card">${portrait(h,"memory-portrait")}<div>${esc(name(h))}</div>${statusBadge(h,view)}</div>`).join("")}</div></div>`;
   }
   function renderTimeline(){timeline.innerHTML=history.map((e,i)=>{const revealed=i<=pointer;const title=revealed?e.title:"Locked Event";const week=revealed?weekLabel(e.week):"UNREVEALED";return `<button class="timeline-item ${i===pointer?"selected":""} ${revealed?"revealed":"locked"}" data-index="${i}"><span>${i+1}</span><div><strong>${esc(title)}</strong><small>${esc(week)}</small></div></button>`;}).join("");}
@@ -391,6 +407,7 @@
       const votes=Number(tally[h.id]||0);
       return `${votes} Vote${votes===1?"":"s"}`;
     }
+    if(h?.expelled) return "Expelled";
     if(p===3) return "Final HOH Decision";
     const ev=history.find(e=>e.type==="eviction" && Number(e.data?.evictedPlacement||e.snapshot?.houseguests?.find(x=>x.id===e.data?.evictedId)?.placement)===p) ||
       history.find(e=>e.type==="eviction" && e.data?.evictedId===h.id);
@@ -446,8 +463,11 @@
       const findLast=type=>{for(let k=segment.length-1;k>=0;k--)if(segment[k].type===type)return segment[k];return null;};
       const findFirst=type=>segment.find(e=>e.type===type)||null;
       const noms=findFirst("nominations");
-      const veto=findLast("veto");
+      const vetoes=segment.filter(e=>e.type==="veto");
+      const veto=vetoes[vetoes.length-1]||null;
+      const ceremonies=segment.filter(e=>e.type==="veto-ceremony");
       const ceremony=findLast("veto-ceremony");
+      const expulsion=findLast("expulsion");
       const eviction=history[evictionIndex];
       let hoh=null;
       for(let j=nomIndex-1;j>=0;j--){
@@ -469,7 +489,8 @@
       const evicted=byId(eviction.snapshot,eviction.data?.evictedId||eviction.evictedId);
       const savedNames=savedIds.map(id=>byId((ceremony||eviction).snapshot,id)).filter(Boolean).map(name);
       const replacementNames=replacementIds.map(id=>byId((ceremony||eviction).snapshot,id)).filter(Boolean).map(name);
-      const used=!!(ceremony?.data?.vetoUsed ?? ceremony?.vetoUsed);
+      const used=ceremonies.some(c=>!!(c.data?.vetoUsed ?? c.vetoUsed));
+      const expelled=expulsion?byId(expulsion.snapshot,expulsion.data?.evictedId||expulsion.evictedId):null;
       const voteA=Number(eviction?.data?.evictedVoteCount ?? eviction?.evictedVoteCount ?? NaN);
       const voteB=Number(eviction?.data?.stayVoteCount ?? eviction?.stayVoteCount ?? NaN);
       const tie=!!(eviction?.data?.tieBreakVoteId || eviction?.tieBreakVoteId);
@@ -480,11 +501,12 @@
         hoh:hohPlayer?name(hohPlayer):"—",
         wildcard:wildcardPlayer?name(wildcardPlayer):null,
         initial:initialNames.length?initialNames.join(" and "):"—",
-        pov:veto?(()=>{const h=byId(veto.snapshot,veto.data?.winnerId||veto.winnerId);return h?name(h):"—";})():"—",
+        pov:vetoes.length?vetoes.map(v=>{const h=byId(v.snapshot,v.data?.winnerId||v.winnerId);return h?name(h):"—";}).join(" & "):"—",
         used:used?`Yes${savedNames.length?` on ${savedNames.join(" and ")}`:""}`:"No",
         replacement:replacementNames.length?replacementNames.join(" and "):"—",
         final:finalNames.length?finalNames.join(" and "):"—",
-        evicted:evicted?`${name(evicted)}${tie?" (Tie-Breaker Vote)":(Number.isFinite(voteA)&&Number.isFinite(voteB)?` (${voteA}-${voteB} Vote)`:"")}`:"—",
+        evicted:evicted?`${name(evicted)}${Number.isFinite(voteA)&&Number.isFinite(voteB)?` (${voteA}-${voteB} Vote${tie?" · HOH tie-break counted":""})`:""}`:"—",
+        expelled:expelled?name(expelled):null,
         sortWeek:Number(noms.week)||0,
         sortIndex:nomIndex
       });
@@ -498,7 +520,7 @@
       return;
     }
     const rows=weeklySummaryRows();
-    const cards=rows.map(r=>`<article class="weekly-summary-card"><h3>${esc(r.label)}</h3><div class="weekly-summary-rows"><div><strong>HoH Winner:</strong><span>${esc(r.hoh)}</span></div>${r.wildcard?`<div><strong>Wildcard Winner:</strong><span>${esc(r.wildcard)}</span></div>`:""}<div><strong>Initial Nominees:</strong><span>${esc(r.initial)}</span></div><div><strong>PoV Winner:</strong><span>${esc(r.pov)}</span></div><div><strong>Veto Used:</strong><span>${esc(r.used)}</span></div><div><strong>Replacement:</strong><span>${esc(r.replacement)}</span></div><div><strong>Final Nominees:</strong><span>${esc(r.final)}</span></div><div><strong>Evicted:</strong><span>${esc(r.evicted)}</span></div></div></article>`).join("");
+    const cards=rows.map(r=>`<article class="weekly-summary-card"><h3>${esc(r.label)}</h3><div class="weekly-summary-rows"><div><strong>HoH Winner:</strong><span>${esc(r.hoh)}</span></div>${r.wildcard?`<div><strong>Wildcard Winner:</strong><span>${esc(r.wildcard)}</span></div>`:""}<div><strong>Initial Nominees:</strong><span>${esc(r.initial)}</span></div><div><strong>PoV Winner:</strong><span>${esc(r.pov)}</span></div><div><strong>Veto Used:</strong><span>${esc(r.used)}</span></div><div><strong>Replacement:</strong><span>${esc(r.replacement)}</span></div><div><strong>Final Nominees:</strong><span>${esc(r.final)}</span></div>${r.expelled?`<div><strong>Expelled:</strong><span>${esc(r.expelled)}</span></div>`:""}<div><strong>Evicted:</strong><span>${esc(r.evicted)}</span></div></div></article>`).join("");
     tabContent.innerHTML=`<div class="tab-panel weekly-summary-panel"><h2>Weekly Summary</h2><p class="muted-note">A BrantSteele-style recap of every eviction cycle in the completed season.</p><div class="weekly-summary-list">${cards||"<p>No completed eviction weeks found.</p>"}</div></div>`;
   }
 
@@ -536,7 +558,7 @@
 
   function ratingControl(h,k){return `<label><span class="rating-label"><span>${esc(k)}</span><b>${h.ratings[k]}</b></span><input type="range" min="0" max="100" value="${h.ratings[k]}" data-id="${h.id}" data-rating="${k}"></label>`;}
   function renderCast(){
-    castGrid.innerHTML=state.houseguests.map(h=>`<article class="cast-card"><div class="setup-portrait">${portrait(h,"setup-img")}</div><div class="cast-body"><div class="cast-number">HOUSEGUEST ${String(h.slot).padStart(2,"0")}</div><div class="cast-name">${esc(name(h))}</div><label>First Name<input data-id="${h.id}" data-field="firstName" value="${esc(h.firstName)}"></label><label>Last Name<input data-id="${h.id}" data-field="lastName" value="${esc(h.lastName)}"></label><label>Display Name<input data-id="${h.id}" data-field="displayName" value="${esc(h.displayName||h.firstName||"")}" placeholder="First name or nickname"></label><label>Gender<select data-id="${h.id}" data-field="gender"><option value="" ${!h.gender?"selected":""}>Not specified</option><option value="male" ${h.gender==="male"?"selected":""}>Male</option><option value="female" ${h.gender==="female"?"selected":""}>Female</option></select></label><label>Portrait URL<input data-id="${h.id}" data-field="portraitUrl" value="${esc(h.portraitUrl)}" placeholder="https://..."></label><div class="portrait-tools"><label class="upload-portrait">Upload Picture<input type="file" accept="image/*" data-id="${h.id}" data-portrait-upload></label>${h.portraitUrl?`<button type="button" class="clear-portrait" data-clear-portrait="${h.id}">Remove Picture</button>`:""}</div><small class="portrait-help">Use a URL or upload a JPG, PNG, WEBP, or GIF. Uploaded pictures are saved with the cast.</small><div class="rating-grid">${BB25_CONFIG.ratingKeys.map(k=>ratingControl(h,k)).join("")}</div></div></article>`).join("");
+    castGrid.innerHTML=state.houseguests.map(h=>`<article class="cast-card"><div class="setup-portrait">${portrait(h,"setup-img")}</div><div class="cast-body"><div class="cast-number">HOUSEGUEST ${String(h.slot).padStart(2,"0")}${Number(h.slot)===BB25_CONFIG.seventeenthHouseguestSlot?" · SURPRISE 17TH HOUSEGUEST":""}</div><div class="cast-name">${esc(name(h))}</div><label>First Name<input data-id="${h.id}" data-field="firstName" value="${esc(h.firstName)}"></label><label>Last Name<input data-id="${h.id}" data-field="lastName" value="${esc(h.lastName)}"></label><label>Display Name<input data-id="${h.id}" data-field="displayName" value="${esc(h.displayName||h.firstName||"")}" placeholder="First name or nickname"></label><label>Gender<select data-id="${h.id}" data-field="gender"><option value="" ${!h.gender?"selected":""}>Not specified</option><option value="male" ${h.gender==="male"?"selected":""}>Male</option><option value="female" ${h.gender==="female"?"selected":""}>Female</option></select></label><label>Portrait URL<input data-id="${h.id}" data-field="portraitUrl" value="${esc(h.portraitUrl)}" placeholder="https://..."></label><div class="portrait-tools"><label class="upload-portrait">Upload Picture<input type="file" accept="image/*" data-id="${h.id}" data-portrait-upload></label>${h.portraitUrl?`<button type="button" class="clear-portrait" data-clear-portrait="${h.id}">Remove Picture</button>`:""}</div><small class="portrait-help">Use a URL or upload a JPG, PNG, WEBP, or GIF. Uploaded pictures are saved with the cast.</small><div class="rating-grid">${BB25_CONFIG.ratingKeys.map(k=>ratingControl(h,k)).join("")}</div></div></article>`).join("");
   }
   function teamOptions(){return state.houseguests.map(h=>`<option value="${h.id}">${esc(displayName(h))}</option>`).join("");}
 
@@ -613,8 +635,17 @@
     [["feedBackstories","backstories"],["feedPriorRelationships","priorRelationships"],["feedPersonalities","personalities"],["feedConflictsAndRomance","conflictsAndRomance"],["feedRecurringTopics","recurringTopics"],["feedInstructions","feedInstructions"]].forEach(([id,key])=>{const el=$(id);if(el)state.season.liveFeedProfile[key]=el.value;});
   }
   function refreshSetup(){renderCast();renderRelationships();renderAlliancesSetup();renderLiveFeedSetup();validate();$("seasonName").value=state.season.name;$("themeUrl").value=state.season.themeUrl||"";$("logoUrl").value=state.season.logoUrl||"";}
-  function validate(){const ok=state.houseguests.every(h=>h.firstName.trim()&&h.lastName.trim());validity.textContent=ok?"Cast ready":"Names required";validity.classList.toggle("invalid",!ok);}
-  function loadDemo(){state=GameState.createInitialState(BB25_CONFIG);state.season.name="Big Brother 25 — Custom Demo";state.houseguests.forEach((h,i)=>{[h.firstName,h.lastName]=demoNames[i];h.displayName=h.firstName;h.ratings.general=45+(i*7)%45;h.ratings.physical=40+(i*11)%55;h.ratings.mental=42+(i*13)%53;h.ratings.social=45+(i*9)%50;h.ratings.strategic=40+(i*17)%58;});refreshSetup();toastMsg("Demo cast loaded.");}
+  function validate(){
+    const ok=state.houseguests.every(h=>h.firstName.trim()&&h.lastName.trim());
+    const first16=state.houseguests.filter(h=>Number(h.slot)!==BB25_CONFIG.seventeenthHouseguestSlot);
+    const men=first16.filter(h=>h.gender==="male").length,women=first16.filter(h=>h.gender==="female").length;
+    const genderOk=BB25_CONFIG.premiereGroupMode==="mixed"||(men===8&&women===8);
+    validity.textContent=!ok?"Names required":(genderOk?"Cast ready":"Cast ready · premiere groups need 8 men + 8 women in Houseguests 1–16");
+    validity.title=genderOk?"":`Houseguests 1–16 currently have ${men} men and ${women} women. The premiere uses 2 all-female and 2 all-male groups; otherwise groups are as gender-pure as possible.`;
+    validity.classList.toggle("invalid",!ok);
+  }
+  function loadDemo(){state=GameState.createInitialState(BB25_CONFIG);state.season.name="Big Brother 25 — Custom Demo";const demoGenders=["male","female","male","female","female","female","male","female","male","female","male","female","male","female","male","male","female"];
+    state.houseguests.forEach((h,i)=>{[h.firstName,h.lastName]=demoNames[i];h.gender=demoGenders[i];h.displayName=h.firstName;h.ratings.general=45+(i*7)%45;h.ratings.physical=40+(i*11)%55;h.ratings.mental=42+(i*13)%53;h.ratings.social=45+(i*9)%50;h.ratings.strategic=40+(i*17)%58;});refreshSetup();toastMsg("Demo cast loaded.");}
   function refreshSetupPortrait(h){const card=castGrid.querySelector(`.cast-card input[data-id="${h.id}"]`)?.closest('.cast-card');const box=card?.querySelector('.setup-portrait');if(box)box.innerHTML=portrait(h,"setup-img");const tools=card?.querySelector('.portrait-tools');if(tools)tools.innerHTML=`${h.portraitUrl?`<button type="button" class="clear-portrait" data-clear-portrait="${h.id}">Remove Picture</button>`:""}`;}
   function handleCastEdit(e){
     const el=e.target;
