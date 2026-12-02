@@ -1,13 +1,20 @@
 /*
  * BIG BROTHER 25 — SEASON CONFIGURATION
- * Official BB25 competition names + BB Multiverse twist configuration.
  *
- * Competition NAMES and WEEK PLACEMENT below are taken directly from the
- * official Big Brother Wiki's competition history table for the season.
- * Most competition DESCRIPTIONS are reconstructed from the competition's
- * name and its Multiverse theme rather than a verified play-by-play (see
- * README) — a handful (premiere night, Week 1 HOH/POV) are more detailed
- * where fuller recap coverage was available.
+ * Source of truth for structure: the Big Brother Wiki page for Big Brother 25 (US)
+ *   https://bigbrother.fandom.com/wiki/Big_Brother_25_(US)
+ * Competition NAMES, WEEKS, DAYS, TYPES (Nomination / HOH / POV / Invincibility /
+ * Re-Entry / Luxury) and MULTIVERSE tags below follow that page's
+ * "Competition History" table. The in-show title is used where the wiki lists
+ * a different page title (e.g. "Only One Path" is shown as "Crash Course in Comics").
+ *
+ * The wiki page does not describe how each competition is played and does not
+ * label them Mental / Physical / etc. Descriptions below are therefore limited
+ * to what is documented on the wiki's twist/"Nods to Previous Seasons" notes and
+ * in episode recaps. Where no reliable format description could be found the
+ * description is deliberately short (verse + role) rather than invented, and
+ * `category` (used only to weight the simulation's ratings) is a best fit.
+ * `verified:true` marks entries whose format description is sourced.
  */
 window.BB25_CONFIG = Object.freeze({
   seasonId: "bb25-custom",
@@ -20,145 +27,173 @@ window.BB25_CONFIG = Object.freeze({
   ratingKeys: ["general","physical","mental","social","strategic"],
   relationshipKeys: ["friendship","trust","loyalty","rivalry","respect","attraction"],
 
-  /* ---------------------------- TWIST TIMING ---------------------------- */
-  seventeenthHouseguestReveal: 1,
-  netherRegionWeeks: [2,3,4,5,6],
+  /* ---------------------------- STRUCTURE / TWIST TIMING ---------------------------- */
+  seasonWeeks: 14,                 // Weeks 1-14 (Week 14 ends with the 3-part Final HOH on finale night)
+  seventeenthHouseguestSlot: 17,   // Cast slot 17 is the surprise 17th houseguest (Cirie Fields in the real season)
+  premiereGroupMode: "gender-split", // "gender-split" = 2 all-female + 2 all-male groups; "mixed" = random groups
+  expulsionWeek: 1,                // Week 1: one of the original 16 is expelled after the Veto ceremony, before the live eviction
+  netherRegionWeeks: [2],          // Wiki: Week 2 (plus the premiere-night Scary-verse loser)
   invincibilityWeek: 4,
+  invincibilityMustBeUsed: true,   // true keeps the season on the wiki's 14-week structure (see README)
   zombieWeek: 7,
   zombieResolutionWeek: 8,
   comicWeekWeek: 11,
   secondDoubleEvictionWeek: 12,
-  juryThresholdPlacement: 9,
+  juryThresholdPlacement: 9,       // Jury of Seven = placements 3rd-9th
 
-  /* Official BB25 competition names, weeks, and Multiverse theme. */
+  /* Official BB25 competitions (Competition History table). */
   competitionSchedule: [
-    {week:1,type:"premiere-nom-scramble",name:"Puzzling Headlines",category:"mental",universe:"Scramble-verse",description:"The first group of four houseguests race to unscramble a wall of BB-themed headlines. Whoever finishes last is automatically nominated for eviction before an HOH is even crowned."},
-    {week:1,type:"premiere-nom-humili",name:"Kicking Butt",category:"physical",universe:"Humili-verse",description:"The second group of four houseguests face a Humili-verse obstacle built around the house's \"butt-kicking machine\" theme. Whoever finishes last is automatically nominated for eviction."},
-    {week:1,type:"premiere-nom-comic",name:"Goo-Pocalypse",category:"physical",universe:"Comic-verse",description:"The third group of four houseguests battle through a goo-covered obstacle inspired by the Comic-verse bedroom. Whoever finishes last is automatically nominated for eviction."},
-    {week:1,type:"premiere-nom-scary",name:"Hold On Fright",category:"physical",universe:"Scary-verse",description:"The fourth group of four houseguests face a spooky endurance challenge. Whoever finishes last is automatically nominated for eviction — and also spends time in the Nether Region before rejoining the house with a warning for the others."},
-    {week:1,type:"hoh",name:"Crash Course in Comics",category:"mental",universe:"Comic-verse",description:"Houseguests not already nominated by the four premiere competitions face off in a Comic-verse trivia and precision challenge. The winner becomes the season's first Head of Household — and must decide which two of the four premiere nominees to save."},
-    {week:1,type:"pov",name:"Atomic Wedgie",category:"physical",universe:"Humili-verse",description:"A Humili-verse obstacle course built around wedgie-themed sight gags and precision challenges. Fastest houseguest through wins the season's first Power of Veto."},
+    /* ---- Week 1 ---- */
+    {week:1,day:"1",type:"premiere-nom-scramble",wikiType:"Nomination",name:"Puzzling Headlines",category:"mental",kind:"Puzzle / Skill",universe:"Scramble-verse",verified:true,
+      description:"Each houseguest in the group takes apart a pre-built puzzle of headlines, fits every piece back into their box so it sits perfectly, and hits their button. The last houseguest to finish is automatically nominated. (A nod to BB20's Kaitlyn's Puzzle.)"},
+    {week:1,day:"1",type:"premiere-nom-humili",wikiType:"Nomination",name:"Kicking Butt",category:"physical",kind:"Physical / Endurance",universe:"Humili-verse",verified:true,
+      description:"Each houseguest works a lever that swings a giant boot into their backside, racing to 100 kicks. The last houseguest to reach 100 is automatically nominated. (A nod to BB14's Feel the Burn.)"},
+    {week:1,day:"1",type:"premiere-nom-comic",wikiType:"Nomination",name:"Goo-Pocalypse",category:"mental",kind:"Puzzle / Skill",universe:"Comic-verse",verified:true,
+      description:"Each houseguest connects wires of different lengths to Dr. Goo's goo-bomb — only one arrangement fits — then backs away. Houseguests whose bombs detonate are safe; the last houseguest left is automatically nominated. (A nod to BB16's Sequence Explosion.)"},
+    {week:1,day:"1",type:"premiere-nom-scary",wikiType:"Nomination",name:"Hold On Fright",category:"physical",kind:"Endurance",universe:"Scary-verse",verified:true,
+      description:"Houseguests hold on to grips while monstrous hands try to drag them away into the Nether Region. The first houseguest pulled away is automatically nominated — and vanishes into the Nether Region for an unknown amount of time. (A nod to BB10's The Wall.)"},
+    {week:1,day:"2",type:"hoh",wikiType:"HOH",name:"Crash Course in Comics",category:"physical",kind:"Physical / Balance (timed)",universe:"Comic-verse",verified:true,
+      description:"A timed balance-beam course with swinging comic-sign obstacles. Houseguests run it one at a time and hit a button at the end to lock in their time; falling off means starting over without the clock resetting. The fastest time wins HOH. The four premiere nominees sit out, and the winner removes two of them from the block."},
+    {week:1,day:"4",type:"pov",wikiType:"POV",name:"Atomic Wedgie",category:"physical",kind:"Skill / Dexterity",universe:"Humili-verse",verified:true,
+      description:"Houseguests race to stack 35 wildflower pieces on their base and hit their buzzer first, while being randomly hoisted into the air for atomic wedgies and sprayed with water. First to finish wins the Power of Veto."},
 
-    {week:2,type:"hoh",name:"Escape The Nether Region",category:"physical",universe:"Scary-verse",description:"Houseguests race through a maze themed around the Nether Region, escaping one obstacle at a time. Fastest houseguest through wins HOH."},
-    {week:2,type:"pov",name:"Twisted Tasks",category:"physical",universe:"Scramble-verse",description:"A multi-stage obstacle course where houseguests complete a series of physical tasks in a scrambled, ever-changing order. Fastest total time wins the Veto."},
+    /* ---- Week 2 ---- */
+    {week:2,day:"9",type:"hoh",wikiType:"HOH",name:"Escape The Nether Region",category:"mental",kind:"Mental / Hide & Seek",universe:"Scary-verse",verified:true,
+      description:"Houseguests find hiding spots in a neighborhood set while the Nether Gorgon attacks areas, eliminating anyone caught in them. The last two choose between hinted doors: the winner becomes HOH and the runner-up is trapped in the Nether Region."},
+    {week:2,day:"11",type:"pov",wikiType:"POV",name:"Twisted Tasks",category:"mental",kind:"Mental / Audio Clues",universe:"Scramble-verse",verified:true,
+      description:"Wearing headphones, houseguests spin turntables forward or backward to hear the clues needed to complete a series of tasks. Three tasks must be completed correctly; the fastest time wins the Veto."},
 
-    {week:3,type:"hoh",name:"Snot-a-Winner",category:"physical",universe:"Humili-verse",description:"A Humili-verse endurance and precision challenge themed around the house's \"snotting\" gag. Last houseguest standing — or highest score — wins HOH, along with the dubious honor of being \"snotted\" at random for the next 24 hours."},
-    {week:3,type:"pov",name:"Cock-a-Doodle Zoom",category:"physical",universe:"Comic-verse",description:"A speed-and-precision course themed around the Comic-verse's \"Humanimal\" characters. The winner takes home the Veto — and the loser is stuck wearing a superhero chicken costume for the week."},
+    /* ---- Week 3 ---- */
+    {week:3,day:"16",type:"hoh",wikiType:"HOH",name:"Snot-a-Winner",category:"physical",kind:"Messy Challenge",universe:"Humili-verse",verified:true,
+      description:"A messy Humili-verse HOH competition with \"snot\" shooting out of oversized prop noses. The winner is then slimed with snot each time they're called to the backyard over the next 24 hours — and must pick another houseguest to take it with them every time."},
+    {week:3,day:"18",type:"pov",wikiType:"POV",name:"Cock-a-Doodle Zoom",category:"physical",kind:"Physical",universe:"Comic-verse",verified:true,
+      description:"Inspired by the \"Humanimal\" BB Comics characters. The winner of this Comic-verse Veto competition must wear a superhero chicken costume for a week."},
 
-    {week:4,type:"hoh",name:"Revenge of the Pressure Cooker",category:"physical",universe:"Scary-verse",description:"A Scary-verse endurance challenge that ratchets up the heat, literally and figuratively, the longer houseguests hang on. Last one remaining wins HOH."},
-    {week:4,type:"pov",name:"Artifact Stack",category:"physical",universe:"Comic-verse",description:"Houseguests race to stack a tower of oversized Comic-verse artifacts without it toppling. First to complete a stable stack wins the Veto."},
-    {week:4,type:"invincibility",name:"Power Path",category:"mental",universe:"Comic-verse",description:"Four houseguests chosen by a fan vote compete individually and in secret for the BB Power of Invincibility. The winner may use it to immediately save one of the next two evictees — including themselves — and bring them back into the game, or let the power quietly expire."},
+    /* ---- Week 4 ---- */
+    {week:4,day:"23-24",type:"hoh",wikiType:"HOH",name:"Revenge of the Pressure Cooker",category:"physical",kind:"Endurance",universe:"Scary-verse",verified:true,
+      description:"An endurance HOH competition — the return of the Pressure Cooker from Big Brother 6. Houseguests stand in a freezing, mostly dark room with a hand on a button; the last one still holding on wins. (The real BB25 competition lasted 13 hours 49 minutes.)"},
+    {week:4,day:"25",type:"pov",wikiType:"POV",name:"Artifact Stack",category:"physical",kind:"Physical",universe:"Comic-verse",
+      description:"A Comic-verse Power of Veto competition."},
+    {week:4,day:"28",type:"invincibility",wikiType:"Invincibility",name:"Power Path",category:"general",kind:"Skill",universe:"Comic-verse",verified:true,
+      description:"A secret, individual competition between four fan-voted houseguests for the BB Power of Invincibility. Each runs a ball down a narrow winding board into a target; the fastest time wins the power."},
 
-    {week:5,type:"hoh",name:"BB Odd Couples",category:"mental",universe:"Scramble-verse",description:"A matching-and-memory quiz built around mismatched houseguest pairings from throughout the season. Most correct matches wins HOH."},
-    {week:5,type:"pov",name:"Sludge Stackers",category:"physical",universe:"Comic-verse",description:"Houseguests race through a sludge-covered obstacle, stacking pieces along the way. First to complete their stack wins the Veto."},
+    /* ---- Week 5 ---- */
+    {week:5,day:"30",type:"hoh",wikiType:"HOH",name:"BB Odd Couples",category:"mental",kind:"Mental",universe:"Scramble-verse",
+      description:"A Scramble-verse Head of Household competition."},
+    {week:5,day:"32",type:"pov",wikiType:"POV",name:"Sludge Stackers",category:"physical",kind:"Physical",universe:"Comic-verse",
+      description:"A Comic-verse Power of Veto competition. (A nod to BB22's Microbrews.)"},
 
-    {week:6,type:"hoh",name:"Name That Toot",category:"mental",universe:"Humili-verse",description:"A Humili-verse sound-matching quiz — houseguests listen to a series of embarrassing noises and have to identify which houseguest made which. Most correct answers wins HOH, and kicks off Humili-week for the rest of the house."},
-    {week:6,type:"pov",name:"Buddy Ball",category:"physical",universe:"general",description:"A partnered ball-relay obstacle course. The fastest houseguest (with their partner's help) wins the Power of Veto."},
+    /* ---- Week 6 (Humili-week) ---- */
+    {week:6,day:"37",type:"hoh",wikiType:"HOH",name:"Name That Toot",category:"mental",kind:"Mental / Q&A",universe:"Humili-verse",verified:true,
+      description:"A quiz built around short videos of the houseguests with colorful fart clouds erupting out of them. The winner becomes the Humili-week HOH. (A nod to BB7's What Did They Just Do?)"},
+    {week:6,day:"39",type:"pov",wikiType:"POV",name:"Buddy Ball",category:"general",kind:"Skill",universe:"Humili-verse",verified:true,
+      description:"A Humili-verse Veto competition that hands out humiliating punishments for the week. (A nod to BB8's Yankee Swap and BB15's Bowlerina, with the shackles punishment from BB8.)"},
 
-    {week:7,type:"hoh",name:"Attack of the 50 Foot Meatball",category:"physical",universe:"Comic-verse",description:"A giant-monster-movie-themed obstacle course, the first half of the Scary Week Double Eviction. Fastest houseguest through wins the first HOH of the night."},
-    {week:7,type:"pov",name:"Sweaty Scrimmage",category:"physical",universe:"Scramble-verse",description:"A fast-paced sports-relay Veto competition run under the pressure of double-eviction time constraints."},
-    {week:7,type:"hoh-round2",name:"Soul Mates",category:"mental",universe:"Scary-verse",description:"A rapid matching quiz pairing up houseguests and BB trivia — the second HOH of the Scary Week Double Eviction night. Winner immediately becomes HOH for the night's second cycle."},
-    {week:7,type:"pov-round2",name:"Monster Kill",category:"physical",universe:"general",description:"A fast, high-stakes obstacle Veto run to close out the Scary Week Double Eviction. Both evictees from tonight's cycles will return as Big Brother Zombies rather than leaving for good — for now."},
+    /* ---- Week 7 (Scary Week Double Eviction) ---- */
+    {week:7,day:"44",type:"hoh",wikiType:"HOH",name:"Attack of the 50 Foot Meatball",category:"physical",kind:"Endurance",universe:"Comic-verse",verified:true,
+      description:"A Comic-verse endurance HOH competition in the style of BB10's The Wall. BB19 winner Josh Martinez recorded audio clips for it and appeared as a cutout."},
+    {week:7,day:"46",type:"pov",wikiType:"POV",name:"Sweaty Scrimmage",category:"physical",kind:"Physical / Skill",universe:"Scramble-verse",verified:true,
+      description:"Players catch buckets of \"sweat\" spraying out of oversized prop feet. (A nod to BB6's Slippery Slope.)"},
+    {week:7,day:"51",type:"hoh-round2",wikiType:"HOH",name:"Soul Mates",category:"mental",kind:"Mental",universe:"Scary-verse",verified:true,
+      description:"The second HOH of the double-eviction night, played live. (A nod to BB8's Knockout.)"},
+    {week:7,day:"51",type:"pov-round2",wikiType:"POV",name:"Monster Kill",category:"physical",kind:"Physical / Speed",universe:null,verified:true,
+      description:"The double-eviction night Veto: run down a lane, dig through a ball pit to find items, and run them back. The fastest houseguest wins the Veto."},
 
-    {week:8,type:"resurrection-rumble",name:"Resurrection Rumble",category:"physical",universe:"Scary-verse",description:"With no HOH or Veto this week, the two Big Brother Zombies from last week's double eviction face off for a game advantage heading into their final showdown."},
-    {week:8,type:"do-or-die",name:"Do or Die",category:"physical",universe:"Scary-verse",description:"The season's two Zombies face off one final time. The winner returns to the game as if never evicted; the loser is out of the house for good."},
+    /* ---- Week 8 (Resurrection Week — no HOH / Veto) ---- */
+    {week:8,day:"51-52",type:"resurrection-rumble",wikiType:"Re-Entry",name:"Resurrection Rumble",category:"physical",kind:"Physical / Points",universe:"Scary-verse",verified:true,
+      description:"A three-round points competition between the two BB Zombies. The winner earns an advantage: the choice of attempting the final Re-Entry task themselves or forcing the other Zombie to do it."},
+    {week:8,day:"58",type:"do-or-die",wikiType:"Re-Entry",name:"Do or Die",category:"physical",kind:"Physical / All-or-Nothing",universe:"Scary-verse",verified:true,
+      description:"The all-or-nothing Re-Entry task, attempted by one Zombie within a time limit. One Zombie's game is resurrected; the other is officially evicted."},
 
-    {week:9,type:"hoh",name:"We Come in Pieces",category:"physical",universe:"Comic-verse",description:"A puzzle-assembly obstacle course themed around a Comic-verse alien invasion. First to assemble their piece and buzz in wins HOH."},
-    {week:9,type:"pov",name:"BB Exorcism",category:"physical",universe:"Scary-verse",description:"A haunted-house-themed endurance and nerve challenge. Last houseguest standing wins the Power of Veto."},
+    /* ---- Week 9 ---- */
+    {week:9,day:"58",type:"hoh",wikiType:"HOH",name:"We Come in Pieces",category:"physical",kind:"Physical",universe:"Comic-verse",
+      description:"A Comic-verse Head of Household competition."},
+    {week:9,day:"60",type:"pov",wikiType:"POV",name:"BB Exorcism",category:"physical",kind:"Physical",universe:"Scary-verse",
+      description:"A Scary-verse Power of Veto competition."},
 
-    {week:10,type:"hoh",name:"Humili-Gram",category:"mental",universe:"Humili-verse",description:"Houseguests are quizzed on embarrassing messages and moments from throughout the summer. Most correct answers wins HOH."},
-    {week:10,type:"pov",name:"OTEV the Zinging Robot",category:"physical",universe:"Scramble-verse",description:"A classic OTEV-style scavenger hunt: a robotic character gives clues leading houseguests to find hidden tokens. Last houseguest remaining after the elimination rounds wins the Veto."},
+    /* ---- Week 10 ---- */
+    {week:10,day:"65",type:"hoh",wikiType:"HOH",name:"Humili-Gram",category:"mental",kind:"Mental / Quiz",universe:"Humili-verse",
+      description:"A Humili-verse Head of Household quiz competition."},
+    {week:10,day:"67",type:"pov",wikiType:"POV",name:"OTEV the Zinging Robot",category:"mental",kind:"Memory / Physical Race",universe:"Scramble-verse",verified:true,
+      description:"The merged OTEV and Zingbot Veto competition. OTEV gives clues about the season; houseguests scramble down the slippery slope to find the matching object and race back. There are fewer spots than players, so anyone with the wrong item or who is too slow is out; rounds repeat until one houseguest holds the Veto."},
 
-    {week:11,type:"hoh",name:"BB Comics",category:"mental",universe:"Comic-verse",description:"Houseguests study a wall of custom comic-book covers featuring the cast, then race to recreate the exact lineup from a set that includes convincing fakes. Fastest correct time wins HOH — operating in secret for the week under the Power of Invisibility."},
-    {week:11,type:"pov",name:"Superhero Training Academy",category:"physical",universe:"Comic-verse",description:"An obstacle course built like a superhero boot camp. Fastest houseguest through wins the first of this week's two Vetoes, made possible by the Power of Multiplicity."},
-    {week:11,type:"luxury",name:"Time to Take Flight",category:"physical",universe:"Comic-verse",description:"A luxury competition with a cash prize on the line — no effect on nominations or eviction."},
-    {week:11,type:"pov-multiplicity",name:"Second Chance Veto",category:"physical",universe:"Comic-verse",description:"The Power of Multiplicity puts a second Power of Veto up for grabs the same week. Whoever wins can use it on top of — or instead of — the results of the week's first Veto."},
+    /* ---- Week 11 (BB Comic-Week) ---- */
+    {week:11,day:"72",type:"hoh",wikiType:"HOH",name:"BB Comics",category:"mental",kind:"Mental",universe:"Comic-verse",
+      description:"The Comic-Week Head of Household competition. The winner reigns in secret under the BB Power of Invisibility."},
+    {week:11,day:"74",type:"pov",wikiType:"POV",name:"Superhero Training Academy",category:"physical",kind:"Physical",universe:"Comic-verse",
+      description:"The first Comic-Week Veto. Under the BB Power of Multiplicity every remaining houseguest plays (the field grows from six to eight)."},
+    {week:11,day:"74",type:"luxury",wikiType:"Luxury",name:"Time to Take Flight",category:"physical",kind:"Physical",universe:"Comic-verse",prize:3500,
+      description:"A Comic-verse luxury competition with $3,500 on the line. No effect on nominations or eviction."},
+    {week:11,day:"74",type:"pov-multiplicity",wikiType:"POV",name:"Second Power of Veto",category:"general",kind:"Estimation / Luck",universe:"Comic-verse",verified:true,
+      description:"The second Veto created by the BB Power of Multiplicity. The first Veto winner is barred from playing; in the real season it was decided by the closest guess to a number based on the first competition."},
 
-    {week:12,type:"hoh",name:"Johnny Mac: Demented Dentist",category:"physical",universe:"Scary-verse",description:"A dentist-office-themed obstacle course, first HOH of the week's double eviction. Fastest houseguest through wins."},
-    {week:12,type:"pov",name:"Embarrassing Expedition",category:"physical",universe:"Humili-verse",description:"A Humili-verse obstacle race through a gauntlet of embarrassing costumes and tasks. Fastest houseguest wins the Veto."},
-    {week:12,type:"hoh-round2",name:"Triple Feature",category:"mental",universe:"Scramble-verse",description:"A movie-trivia quiz covering three clip packages from the summer, the second HOH of the night's double eviction."},
-    {week:12,type:"pov-round2",name:"Drive-In Drop",category:"physical",universe:"general",description:"A precision-drop Veto competition run to close out the night's second eviction cycle."},
+    /* ---- Week 12 (Double Eviction) ---- */
+    {week:12,day:"79",type:"hoh",wikiType:"HOH",name:"Johnny Mac: Demented Dentist",category:"physical",kind:"Physical",universe:"Scary-verse",
+      description:"A Scary-verse Head of Household competition."},
+    {week:12,day:"81",type:"pov",wikiType:"POV",name:"Embarrassing Expedition",category:"physical",kind:"Physical",universe:"Humili-verse",
+      description:"A Humili-verse Power of Veto competition."},
+    {week:12,day:"86",type:"hoh-round2",wikiType:"HOH",name:"Triple Feature",category:"mental",kind:"Mental",universe:"Scramble-verse",
+      description:"The second HOH of the double-eviction night."},
+    {week:12,day:"86",type:"pov-round2",wikiType:"POV",name:"Drive-In Drop",category:"physical",kind:"Physical / Speed",universe:null,verified:true,
+      description:"The double-eviction night Veto: run down a lane, dig through a ball pit to find items, and run them back. The fastest houseguest wins the Veto."},
 
-    {week:13,type:"hoh",name:"Superhero Smackdown",category:"physical",universe:"Comic-verse",description:"A head-to-head elimination bracket of Comic-verse-themed physical challenges. Last houseguest standing wins HOH."},
-    {week:13,type:"pov",name:"Swamp Slasher",category:"physical",universe:"Scary-verse",description:"A swamp-obstacle Veto competition full of Scary-verse jump scares. Fastest houseguest through wins."},
-    {week:13,type:"luxury",name:"Trick or Treat",category:"physical",universe:"Scary-verse",description:"A Halloween-timed luxury competition with a cash prize on the line — no effect on nominations or eviction."},
+    /* ---- Week 13 ---- */
+    {week:13,day:"",type:"hoh",wikiType:"HOH",name:"Superhero Smackdown",category:"physical",kind:"Physical",universe:"Comic-verse",
+      description:"A Comic-verse Head of Household competition."},
+    {week:13,day:"88",type:"pov",wikiType:"POV",name:"Swamp Slasher",category:"physical",kind:"Physical",universe:"Scary-verse",
+      description:"A Scary-verse Power of Veto competition."},
+    {week:13,day:"89",type:"luxury",wikiType:"Luxury",name:"Trick or Treat",category:"strategic",kind:"Social / Strategy",universe:"Scary-verse",prize:5000,verified:true,
+      description:"A Halloween luxury competition for the Final 5. Over five rounds each houseguest either gives candy to another houseguest's bucket (a \"treat\") or takes candy away (a \"trick\"). The most candy at the end wins $5,000."},
 
-    {week:14,type:"hoh",name:"Chenbot Volume #1",category:"mental",universe:"Comic-verse",description:"A trivia quiz built around Julie Chen Moonves's hosting history, framed as a Comic-verse collector's issue. Most correct answers wins HOH."},
-    {week:14,type:"pov",name:"Scrambled Timeline",category:"mental",universe:"Scramble-verse",description:"Houseguests are quizzed on the exact chronological order of the summer's key events. Most correct placements wins the final regular-season Veto."},
-    {week:14,type:"final-hoh-1",name:"When Universes Collide",category:"physical",universe:"All Multiverses",description:"The final three houseguests face an endurance challenge combining elements of all four Multiverse themes. Last one holding on wins Part 1 and advances directly to Part 3."},
-    {week:14,type:"final-hoh-2",name:"Multiverse Mix-Up",category:"mental",universe:"All Multiverses",description:"The two houseguests who didn't win Part 1 race to correctly sort the season's key events and competitions across all four Multiverses. Fastest correct time wins Part 2 and advances to Part 3."},
-    {week:14,type:"final-hoh-3",name:"Jury Verse",category:"mental",universe:"All Multiverses",description:"A live trivia showdown between the winners of Parts 1 and 2, built around facts and statements from the season's jury. Most correct answers wins the title of Final HOH."}
+    /* ---- Week 14 (Final 4 + Final HOH) ---- */
+    {week:14,day:"93",type:"hoh",wikiType:"HOH",name:"Chenbot Volume #1",category:"mental",kind:"Mental",universe:"Comic-verse",
+      description:"The Final 4 Head of Household competition."},
+    {week:14,day:"94",type:"pov",wikiType:"POV",name:"Scrambled Timeline",category:"mental",kind:"Mental",universe:"Scramble-verse",
+      description:"The last Power of Veto competition of the season."},
+    {week:14,day:"96",type:"final-hoh-1",wikiType:"HOH",name:"When Universes Collide",category:"physical",kind:"Endurance",universe:"All Multiverses",verified:true,
+      description:"Final HOH Part 1: an endurance competition for the final three. The winner advances directly to Part 3."},
+    {week:14,day:"98",type:"final-hoh-2",wikiType:"HOH",name:"Multiverse Mix-Up",category:"mental",kind:"Mental / Timed",universe:"All Multiverses",verified:true,
+      description:"Final HOH Part 2: the two houseguests who did not win Part 1 compete against the clock; the fastest correct time advances to Part 3."},
+    {week:14,day:"100",type:"final-hoh-3",wikiType:"HOH",name:"Jury Verse",category:"mental",kind:"Mental / Quiz",universe:"All Multiverses",verified:true,
+      description:"Final HOH Part 3: the Part 1 and Part 2 winners must identify false statements made about the jurors' time in the house. The most correct wins the title of Final HOH."}
   ],
 
-  /* --------------------------- TWIST REFERENCE --------------------------- */
+  /* --------------------------- TWIST REFERENCE (from the wiki's Twists section) --------------------------- */
   twists: [
-    {
-      id: "bb-multiverse",
-      name: "BB Break-In & the BB Multiverse",
-      week: 1,
-      summary: "Three Big Brother legends broke into the house before the season with a \"Time Laser\" to change their own fates — the attempt backfired and cracked open the BB Multiverse instead. Four alternate universes (Comic-verse, Humili-verse, Scary-verse, and Scramble-verse), each tied to a bedroom theme, take turns twisting the season at any point, from small punishments to game-changing twists."
-    },
-    {
-      id: "premiere-nomination-comps",
-      name: "Premiere Nomination Competitions & HOH Save",
-      week: 1,
-      summary: "On premiere night, the houseguests split into four groups of four for four separate Multiverse-themed competitions — one per universe. The loser of each automatically becomes a nominee, putting four houseguests on the block before an HOH is even crowned. The remaining houseguests then compete for HOH; the winner saves two of the four nominees, leaving the other two on the block, and plays the rest of the week as a normal HOH."
-    },
-    {
-      id: "seventeenth-houseguest",
-      name: "The Seventeenth Houseguest",
-      week: 1,
-      summary: "After the sixteen-person cast is revealed and the premiere competitions conclude, a surprise seventeenth houseguest joins the game — safe from the very first round of nominations, but eligible for everything from that point on."
-    },
-    {
-      id: "nether-region",
-      name: "The Nether Region",
-      week: 2,
-      summary: "Starting Week 2, the runner-up of each week's HOH competition must send a houseguest (other than the HOH or nominees, who are immune) into the Nether Region, granting that houseguest safety for the week. The most recent houseguest sent to the Nether Region is ineligible to play in that week's Veto."
-    },
-    {
-      id: "invincibility",
-      name: "BB Power of Invincibility",
-      week: 4,
-      summary: "During Week 4, four fan-chosen houseguests compete in a secret individual competition for the Power of Invincibility. The winner can use it to immediately save one of the next two evictees — including themselves — and bring them back into the game, or let it expire unused. If it's used, the HOH whose nominee was saved gets to compete in the next HOH despite normally sitting out."
-    },
-    {
-      id: "humili-week",
-      name: "Humili-Week",
-      week: 6,
-      summary: "Week 6 is dedicated to the Humili-verse: every houseguest but the HOH has to rotate through the Have-Not Room, and the HOH announces who's safe at the nomination ceremony with a pie to the face instead of the usual ceremony."
-    },
-    {
-      id: "scary-week-double-eviction",
-      name: "Scary Week Double Eviction & BB Zombies",
-      week: 7,
-      summary: "Week 7 is a double eviction with a twist: instead of leaving for good, both evictees become Big Brother Zombies and move back into the house that same night. The following week has no HOH or Veto competition at all — instead, the two Zombies face off for the right to fully return to the game, while the loser is gone for good. Because there were no competitions that week, the outgoing HOH is allowed to compete again the week after."
-    },
-    {
-      id: "classic-jury-format",
-      name: "Classic Jury Format",
-      week: 7,
-      summary: "At the start of Week 7, the season reverts to a Jury of Seven instead of the more recent Jury of Nine."
-    },
-    {
-      id: "comic-week",
-      name: "BB Comic-Week",
-      week: 11,
-      summary: "All of Week 11 runs under Comic-verse superpowers: the HOH operates in total secret for the whole week under the Power of Invisibility (and — per the same precedent as the real season — is allowed to compete again the following week despite normally sitting out), and the Power of Multiplicity puts a second, fully separate Power of Veto competition up for grabs the same week."
-    }
+    {id:"bb-multiverse",name:"BB Break-In & the BB Multiverse",week:1,
+      summary:"Danielle Reyes, Britney Haynes and Frankie Grande broke into the house with a \"Time Laser\" to change their fates; it backfired and cracked open the BB Multiverse. Four universes — Comic-verse, Humili-verse, Scary-verse and Scramble-verse, each tied to a bedroom theme — can twist the game at any point, from small punishments to game-changing twists."},
+    {id:"premiere-nomination-comps",name:"Nomination Competition & HOH Save (Scramble-verse)",week:1,
+      summary:"On premiere night the sixteen houseguests split into four groups of four. Instead of competing for HOH they competed to avoid nomination; each group's loser is automatically nominated, leaving four nominees before an HOH is crowned. The first HOH saves two of the four instead of nominating, leaving two on the block, and otherwise reigns as normal (including the power to renominate or break a tie)."},
+    {id:"seventeenth-houseguest",name:"Seventeenth HouseGuest (Scramble-verse)",week:1,
+      summary:"After the initial sixteen houseguests were revealed, a surprise seventeenth houseguest was announced. Following the conclusion of the premiere night competitions, the seventeenth houseguest is revealed and joins the game. They are not part of the premiere nomination competitions."},
+    {id:"week-1-expulsion",name:"Week 1 Expulsion",week:1,
+      summary:"In Week 1 one houseguest was expelled for violating the code of conduct (a zero-tolerance policy). In this simulator one of the original sixteen — never the seventeenth houseguest, the HOH, or a final nominee — is expelled after the Veto ceremony and before the live eviction. The live vote and eviction still take place. An expelled houseguest is not counted as evicted and does not join the jury."},
+    {id:"snot-a-winner",name:"Snot-a-Winner (Humili-verse)",week:3,
+      summary:"The Week 3 HOH is humiliated by being \"snotted\" at random intervals for 24 hours after their win, and must choose another houseguest to take the punishment with them every single time."},
+    {id:"cock-a-doodle-zoom",name:"Cock-a-Doodle Zoom (Comic-verse)",week:3,
+      summary:"Inspired by the \"Humanimal\" BB Comics characters, the Week 3 Power of Veto winner must wear a superhero chicken costume for a week."},
+    {id:"nether-region",name:"The Nether Region (Scary-verse)",week:2,
+      summary:"The loser of the premiere night Scary-verse competition disappears into the Nether Region for an unknown amount of time, returning with a warning that the next person won't be so lucky. In Week 2 the runner-up of the HOH competition is trapped there, then picks another houseguest to send, who is granted safety for the week. When that person returns they send someone else; this final person is ineligible for the Power of Veto. The HOH and nominees are immune from being sent because they are already in the Veto."},
+    {id:"invincibility",name:"BB Power of Invincibility (Comic-verse)",week:4,
+      summary:"During Week 4, fan voting chose four houseguests to compete in a secret, individual competition (Power Path). The winner may save one of the next two evictees (including themselves) and immediately bring them back into the game, or let the power expire. If the power is used, the outgoing Head of Household may compete in the next HOH competition because both of their nominees stayed in the game."},
+    {id:"humili-week",name:"Humili-Week (Humili-verse)",week:6,
+      summary:"Every houseguest except the new HOH must be a Have-Not, taking turns sleeping in the Have-Not Room. They must announce whenever they use the bathroom, and if the house \"Stink-o-meter\" ever reaches 10/10 everyone wears gas masks until the air is no longer stinky. At the nomination ceremony the HOH names the safe houseguests by pieing them in the face, reminiscent of the old key wheel."},
+    {id:"classic-jury-format",name:"Classic Jury Format",week:7,
+      summary:"At the start of Week 7 Julie revealed the jury would go \"old school\": a Jury of Seven instead of a Jury of Nine."},
+    {id:"scary-week-double-eviction",name:"Scary Week Double Eviction & Big Brother Zombies (Scary-verse)",week:7,
+      summary:"The Week 7 Double Eviction has a Scary-verse twist: the two houseguests evicted on Day 51 become Big Brother Zombies and move back into the house that night. Week 8 plays out with no HOH or Veto competitions. The Zombies compete in Resurrection Rumble (an advantage) and then a Re-Entry competition, Do or Die: one returns to the game and the other is out for good. Because there were no competitions in Week 8, the outgoing HOH heading into Week 9 may compete again."},
+    {id:"comic-week",name:"BB Comic-Week (Comic-verse)",week:11,
+      summary:"Superpowers shake up all of Week 11. Under the Power of Invisibility the HOH completes their reign in secret and, unusually, is allowed to compete in the next HOH competition. Under the Power of Multiplicity two Powers of Veto are up for grabs and every remaining houseguest plays the first."}
   ],
 
   notes: [
-    "17-houseguest custom cast (16 at premiere, plus a surprise 17th houseguest revealed after the premiere competitions)",
-    "Premiere night runs four separate nomination competitions, one per Multiverse universe, before the first HOH is even crowned",
-    "Nether Region runs weeks 2-6",
-    "BB Power of Invincibility is a one-time fan-chosen advantage in Week 4",
-    "Humili-Week is Week 6",
-    "Scary Week Double Eviction & BB Zombies run Weeks 7-8",
-    "Classic Jury of Seven starts Week 7",
-    "BB Comic-Week (Invisible HOH + a second Veto) is Week 11",
-    "A second, ordinary double-eviction happens in Week 12",
-    "Final 3 uses the three-part Final HOH format",
-    "Custom relationships and alliances can be entered before simulation"
+    "17-houseguest custom cast: Houseguests 1-16 move in on premiere night; Houseguest 17 is the surprise 17th houseguest revealed after the premiere night competitions",
+    "Premiere night: four nomination competitions (one per verse), then the Week 1 HOH saves two of the four nominees",
+    "Week 1: one of the original sixteen is expelled after the Veto ceremony and before the live eviction",
+    "The Nether Region runs in Week 2 (plus the premiere-night Scary-verse loser)",
+    "BB Power of Invincibility is a one-time fan-chosen advantage in Week 4 (Power Path)",
+    "Humili-Week is Week 6; Scary Week Double Eviction & BB Zombies run Weeks 7-8; Classic Jury of Seven starts Week 7",
+    "BB Comic-Week (secret HOH + a second Veto) is Week 11; a second, ordinary double eviction is Week 12",
+    "The season runs 14 weeks; Week 14 is the Final 4 week followed by the three-part Final HOH on finale night"
   ]
 });
