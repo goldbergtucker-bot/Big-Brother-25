@@ -21,9 +21,10 @@
     const category=opts.category||schedule?.category||schedule?.primaryCategory||pickCategory();
     const label=schedule?.name||opts.label||`${CAT_LABEL[category]||"Big Brother"} Competition`;
     const description=schedule?.description||opts.description||"A Big Brother competition where skill, timing and strategy determine the winner.";
-    const weights=schedule?.skills||({[category]:.7,general:.3});
+    const weights=schedule?.skills||(category==="general"?{general:1}:{[category]:.7,general:.3});
     const scored=candidates.map(h=>{const base=skillScore(h,weights);const noise=(opts.noiseMin??.82)+Math.random()*((opts.noiseMax??1.18)-(opts.noiseMin??.82));return{hg:h,score:base*noise}}).sort((a,b)=>b.score-a.score);
-    return {category,label,description,name:label,winner:scored[0].hg,ranking:scored.map(x=>({id:x.hg.id,score:Math.round(x.score*10)/10})),official:!!schedule,type:opts.type||null,week:opts.week??null};
+    return {category,label,description,name:label,winner:scored[0].hg,ranking:scored.map(x=>({id:x.hg.id,score:Math.round(x.score*10)/10})),official:!!schedule,type:opts.type||null,week:opts.week??null,
+      kind:schedule?.kind||null,universe:schedule?.universe||null,day:schedule?.day||null,wikiType:schedule?.wikiType||null,prize:schedule?.prize||null};
   }
   function getCompetition(week,type){return scheduleFor({week,type});}
   window.Competitions={runCompetition,pickCategory,getCompetition,competitionLabel:c=>c?.name||c?.label||c,competitionDescription:c=>c?.description||""};
