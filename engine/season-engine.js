@@ -1,42 +1,22 @@
 /*
  * BIG BROTHER 25 CUSTOM SIMULATOR — SEASON ENGINE
  *
- * Implements the BB Multiverse twist system:
- *   1. Premiere Nomination Competitions & HOH Save (Week 1): four groups of
- *      four run separate Multiverse-themed competitions; each loser is
- *      automatically nominated (four total), then the winner of a
- *      12-person HOH competition saves two of the four, leaving two on
- *      the block for a standard Veto/eviction cycle.
- *   2. The Seventeenth Houseguest: a 17th custom houseguest sits out the
- *      premiere entirely and joins safe from Week 1's nomination.
- *   3. The Nether Region (Weeks 2-6): the HOH runner-up sends a houseguest
- *      to safety each week; that houseguest can't play the week's Veto.
- *   4. BB Power of Invincibility (Week 4): a secret competition whose
- *      winner can reverse either of the next two evictions once, with the
- *      affected HOH allowed to compete again the following week.
- *   5. Humili-Week (Week 6): flavor-only reskin of that week's nomination
- *      ceremony.
- *   6. Scary Week Double Eviction & BB Zombies (Weeks 7-8): a double
- *      eviction where both evictees become Zombies and return for one
- *      week in limbo, then face off with no other competitions that week;
- *      the loser is out for good and the winner-week's outgoing HOH is
- *      allowed to compete again despite the normal sit-out rule.
- *   7. Classic Jury of Seven (from Week 7).
- *   8. BB Comic-Week (Week 11): the HOH plays in secret (and, matching
- *      real-season precedent, is allowed to compete again the following
- *      week), and a second, fully separate Veto competition runs the same
- *      week (Power of Multiplicity).
- *   9. A second, ordinary double eviction (Week 12).
- *  10. Standard weeks, jury, Final 3 three-part Final HOH and the finale.
+ * Follows the 14-week structure of the BB25 (US) wiki page:
+ *   Week 1  Premiere night: sixteen houseguests in four nomination competitions
+ *           (2 all-female + 2 all-male groups by default), then the surprise
+ *           17th houseguest is revealed, the 13 non-nominees play HOH, the HOH
+ *           saves two of four nominees, Veto, one of the original sixteen is
+ *           expelled after the Veto ceremony, then the live eviction.
+ *   Week 2  Nether Region chain (runner-up -> safe houseguest -> Veto-ineligible).
+ *   Week 3  Snot-a-Winner (HOH) and Cock-a-Doodle Zoom (Veto winner) punishments.
+ *   Week 4  BB Power of Invincibility (Power Path); usable on the Week 4 or 5 evictee.
+ *   Week 6  Humili-Week.   Week 7-8 Scary Week Double Eviction & BB Zombies.
+ *   Week 7  Classic Jury of Seven.   Week 11 BB Comic-Week (secret HOH, two Vetoes, luxury).
+ *   Week 12 Double eviction.  Week 13 Final 5 luxury.  Week 14 Final 4 then 3-part Final HOH.
+ * There is no Week 15.
  *
- * NOTE ON SIMPLIFICATIONS: the Nether Region's real weekly mechanic was a
- * rotating, multi-send cycle throughout the week; this engine applies one
- * send per week. BB Power of Invincibility always evaluates a save based
- * on the holder's bond with that evictee rather than genuine free choice.
- * A few competition descriptions are reconstructed from the competition's
- * name and Multiverse theme rather than a verified play-by-play (see
- * README). This engine implements the twists as fully playable custom-cast
- * mechanics rather than a frame-by-frame re-enactment of one season.
+ * Simplifications: the Nether Region chain is applied as runner-up -> A (safe) -> B
+ * (Veto-ineligible); Do or Die's failure case hands the return to the other Zombie.
  */
 (function(){
   const C=()=>window.Competitions;
@@ -60,7 +40,7 @@
     invincibility:s.invincibility?JSON.parse(JSON.stringify(s.invincibility)):null,
     zombies:s.zombies?JSON.parse(JSON.stringify(s.zombies)):null,
     comicWeek:s.comicWeek?JSON.parse(JSON.stringify(s.comicWeek)):null,
-    houseguests:s.houseguests.map(h=>({id:h.id,slot:h.slot,firstName:h.firstName,lastName:h.lastName,portraitUrl:h.portraitUrl,gender:h.gender||"",active:h.active,safe:h.safe,nominated:h.nominated,juryMember:h.juryMember,evicted:h.evicted,placement:h.placement,zombie:!!h.zombie})),
+    houseguests:s.houseguests.map(h=>({id:h.id,slot:h.slot,firstName:h.firstName,lastName:h.lastName,portraitUrl:h.portraitUrl,gender:h.gender||"",active:h.active,safe:h.safe,nominated:h.nominated,juryMember:h.juryMember,evicted:h.evicted,placement:h.placement,zombie:!!h.zombie,expelled:!!h.expelled,unrevealed:!!h.unrevealed,seventeenth:!!h.seventeenth})),
     finale:s.finale?JSON.parse(JSON.stringify(s.finale)):null
   };}
 
@@ -126,18 +106,29 @@
     s.intendedTarget=plan.text;s.targetHistory=[{text:plan.text,reason:"Initial target"}];
     log(s,{week,phase:s.phase,type:"nominations",hohId:hoh.id,nomineeIds:s.nominees,intendedTarget:s.intendedTarget,targetHistory:s.targetHistory,title:title||"Nomination Ceremony",lines:[`${displayName(hoh)} nominates ${noms.map(displayName).join(" and ")} for eviction.`]});
   }
-  function selectPOVPlayers(s,week,pool,type){
+  function selectPOVPlayers(s,week,pool,type,opts={}){
     const noms=s.nominees.map(id=>hg(s,id)).filter(Boolean),hoh=hg(s,s.currentHOH);
     const base=pool||living(s);
-    const remaining=shuffle(base.filter(p=>!noms.some(n=>n.id===p.id)&&p.id!==hoh.id));
-    const players=[hoh,...noms,...remaining.slice(0,Math.max(0,6-1-noms.length))];
+    let players;
+    if(opts.field==="all"){
+      players=base.slice();
+    }else if(Array.isArray(opts.field)){
+      players=opts.field.slice();
+    }else{
+      const remaining=shuffle(base.filter(p=>!noms.some(n=>n.id===p.id)&&p.id!==hoh.id));
+      players=[hoh,...noms,...remaining.slice(0,Math.max(0,6-1-noms.length))];
+    }
     s.povPlayers=players.map(p=>p.id);
-    log(s,{week,phase:s.phase,type:"pov-players",hohId:hoh.id,nomineeIds:s.nominees,povPlayers:s.povPlayers,participants:s.povPlayers,title:"POV Picked Players",lines:[`${displayName(hoh)} and the nominees are automatically selected; the remaining slots are randomly drawn.`]});
+    const line=opts.line||`${displayName(hoh)} and the nominees are automatically selected; the remaining slots are randomly drawn.`;
+    log(s,{week,phase:s.phase,type:opts.eventType||"pov-players",hohId:hoh.id,nomineeIds:s.nominees,povPlayers:s.povPlayers,participants:s.povPlayers,title:opts.title||"POV Picked Players",lines:[line]});
     return players;
   }
   function runPOVCompetition(s,week,pool,type){
     const comp=C().runCompetition(pool,{week,type:type||"pov"}),winner=comp.winner;s.vetoWinners=[winner.id];
     log(s,{week,phase:s.phase,type:"veto",winnerId:winner.id,participants:pool.map(p=>p.id),competition:comp,title:`Power of Veto — ${comp.label}`,lines:[`${displayName(winner)} wins the Power of Veto.`]});
+    if(week===3&&(type||"pov")==="pov"){
+      log(s,{week,phase:s.phase,type:"multiverse-note",label:"COCK-A-DOODLE ZOOM",winnerId:winner.id,participants:[winner.id],title:"Cock-a-Doodle Zoom",lines:[`${displayName(winner)} must wear a superhero chicken costume for the week.`]});
+    }
     return {pool,winner};
   }
   function applyVeto(s,week,veto,eligiblePool){
@@ -158,10 +149,11 @@
     s.nominees=finalNoms.map(n=>n.id);
     log(s,{week,phase:s.phase,type:"veto-ceremony",hohId:hoh.id,winnerId:winner.id,nomineeIds:s.nominees,finalNomineeIds:s.nominees,vetoUsed:true,title:"Veto Ceremony — Used",lines:[`${displayName(winner)} uses the Power of Veto on ${displayName(saved)}${replacement?`; ${displayName(hoh)} names ${displayName(replacement)} as the replacement nominee.`:"."}`]});
   }
-  function runVetoCycle(s,week,pool,type){
-    const povPool=selectPOVPlayers(s,week,pool,type);
+  function runVetoCycle(s,week,pool,type,opts={}){
+    const povPool=selectPOVPlayers(s,week,pool,type,opts);
     const veto=runPOVCompetition(s,week,povPool,type);
-    applyVeto(s,week,veto,pool);
+    applyVeto(s,week,veto,living(s));
+    return veto;
   }
 
   function evictionCycle(s,week,voterPool=null){
@@ -182,15 +174,23 @@
     const topIds=Object.keys(counts).filter(id=>counts[id]===maxVotes);
     let evictedId,tieBreakVoteId=null;
     if(topIds.length>1||voters.length===0){
+      // The HOH breaks the tie and that vote COUNTS (e.g. 1-1 becomes 2-1).
       const tied=topIds.length>1?topIds.map(id=>hg(s,id)):noms;
-      const scored=tied.map(p=>({p,score:relationshipScore(s,hoh,p)+Math.random()*6-3})).sort((a,b)=>a.score-b.score);
-      evictedId=scored[0].p.id;tieBreakVoteId=evictedId;
+      if(tied.length===2&&R()?.decideTieBreak){evictedId=R().decideTieBreak(s,hoh,tied[0],tied[1]);}
+      else{
+        const scored=tied.map(p=>({p,score:relationshipScore(s,hoh,p)+Math.random()*6-3})).sort((a,b)=>a.score-b.score);
+        evictedId=scored[0].p.id;
+      }
+      tieBreakVoteId=evictedId;
+      counts[evictedId]=(counts[evictedId]||0)+1;
+      s.evictionVotes.push({voterId:hoh.id,targetId:evictedId,tieBreak:true});
     }else{
       evictedId=topIds[0];
     }
     const evicted=hg(s,evictedId);
     const others=noms.filter(n=>n.id!==evictedId);
-    log(s,{week,phase:s.phase,type:"eviction-voting",nomineeIds:noms.map(n=>n.id),voterIds:voters.map(v=>v.id),votes:s.evictionVotes,tieBreakVoteId,title:"Eviction Vote",lines:[...s.evictionVotes.map(v=>`${displayName(hg(s,v.voterId))} votes to evict ${displayName(hg(s,v.targetId))}.`),...(tieBreakVoteId?[`${displayName(hoh)} breaks the tie and votes to evict ${displayName(hg(s,tieBreakVoteId))}.`]:[])]});
+    const regular=s.evictionVotes.filter(v=>!v.tieBreak);
+    log(s,{week,phase:s.phase,type:"eviction-voting",nomineeIds:noms.map(n=>n.id),voterIds:voters.map(v=>v.id),votes:s.evictionVotes,tieBreakVoteId,title:"Eviction Vote",lines:[...regular.map(v=>`${displayName(hg(s,v.voterId))} votes to evict ${displayName(hg(s,v.targetId))}.`),...(tieBreakVoteId?[`The vote is tied. ${displayName(hoh)} breaks the tie and votes to evict ${displayName(hg(s,tieBreakVoteId))}.`]:[])]});
     evicted.active=false;evicted.evicted=true;s.season.evictionCount++;evicted.placement=s.season.castSize-s.season.evictionCount+1;
     const juryThreshold=CFG().juryThresholdPlacement||9;
     if(evicted.placement<=juryThreshold&&!s.jury.includes(evicted.id)){evicted.juryMember=true;s.jury.push(evicted.id);evicted.juryOrder=s.jury.length;}
@@ -198,7 +198,7 @@
     s._departureOrder.push(evicted.id);
     const evictedVoteCount=counts[evictedId];
     const stayVoteCount=others.length===1?counts[others[0].id]:0;
-    log(s,{week,phase:s.phase,type:"eviction",evictedId:evicted.id,voteCounts:counts,evictedVoteCount,stayVoteCount,tieBreakVoteId,nomineeIds:noms.map(n=>n.id),title:"Eviction",lines:[`By a vote of ${counts[evictedId]} to ${others.length===1?counts[others[0].id]:0}, ${displayName(evicted)}, you have been evicted.`,...(tieBreakVoteId?[`${displayName(hoh)} broke the tie and voted to evict ${displayName(evicted)}.`]:[]),evicted.juryMember?`${displayName(evicted)} joins the jury.`:`${displayName(evicted)} finishes in ${ordinal(evicted.placement)} place.`]});
+    log(s,{week,phase:s.phase,type:"eviction",evictedId:evicted.id,voteCounts:counts,evictedVoteCount,stayVoteCount,tieBreakVoteId,nomineeIds:noms.map(n=>n.id),title:"Eviction",lines:[`By a vote of ${evictedVoteCount}-${stayVoteCount}, ${displayName(evicted)}, you have been evicted.`,...(tieBreakVoteId?[`${displayName(hoh)} broke the tie and voted to evict ${displayName(evicted)}.`]:[]),evicted.juryMember?`${displayName(evicted)} joins the jury.`:`${displayName(evicted)} finishes in ${ordinal(evicted.placement)} place.`]});
     s.nominees=[];s.povPlayers=[];s.vetoWinners=[];s.evictionVotes=[];
     return evicted;
   }
@@ -212,18 +212,46 @@
   }
 
   /* ------------------------------- PREMIERE (WEEK 1) ------------------------------- */
+  function buildPremiereGroups(sixteen){
+    let chunks;
+    if(CFG().premiereGroupMode==="mixed"){
+      const sh=shuffle(sixteen);chunks=[0,1,2,3].map(i=>sh.slice(i*4,i*4+4));
+    }else{
+      // 2 all-female + 2 all-male groups when the cast has 8 men and 8 women among Houseguests 1-16.
+      const m=shuffle(sixteen.filter(h=>h.gender==="male")),f=shuffle(sixteen.filter(h=>h.gender==="female")),o=shuffle(sixteen.filter(h=>h.gender!=="male"&&h.gender!=="female"));
+      const ordered=[...m,...f,...o];chunks=[0,1,2,3].map(i=>ordered.slice(i*4,i*4+4));
+    }
+    return shuffle(chunks); // random verse for each group
+  }
+  const groupGender=g=>g.every(h=>h.gender==="male")?"male":g.every(h=>h.gender==="female")?"female":"mixed";
+
+  function runExpulsion(s,week,sixteenIds){
+    const hoh=hg(s,s.currentHOH),nominees=new Set(s.nominees);
+    // One of the original sixteen: never the 17th houseguest, never the HOH, never a final nominee.
+    const candidates=living(s).filter(h=>sixteenIds.has(h.id)&&!h.seventeenth&&h.id!==hoh.id&&!nominees.has(h.id));
+    if(!candidates.length)return null;
+    const out=pick(candidates);
+    out.active=false;out.expelled=true;out.nominated=false;
+    s._departureOrder.push(out.id);s.season.evictionCount++;
+    out.placement=s.season.castSize-s.season.evictionCount+1;
+    log(s,{week,phase:s.phase,type:"expulsion",evictedId:out.id,participants:[out.id],title:"Expulsion",lines:[`${displayName(out)} has violated the Big Brother code of conduct and has been removed from the house.`,`The game goes on, and the live vote and eviction will continue as scheduled.`,`An expelled houseguest is not evicted and does not join the jury.`]});
+    return out;
+  }
+
   function runPremiereWeek(s){
     s.week=1;s.phase="premiere";
     randomizeRelationships(s);
-    s.houseguests.forEach(h=>{h.active=true;h.safe=false;h.nominated=false;});
-    const all=shuffle(living(s));
-    const seventeenth=all[all.length-1];
-    seventeenth.safe=true;
-    const sixteen=all.slice(0,16);
-    const groups=[0,1,2,3].map(i=>sixteen.slice(i*4,i*4+4));
+    s.houseguests.forEach(h=>{h.active=true;h.safe=false;h.nominated=false;h.expelled=false;h.unrevealed=false;h.seventeenth=false;});
+    const slot17=CFG().seventeenthHouseguestSlot||17;
+    const seventeenth=s.houseguests.find(h=>Number(h.slot)===slot17)||s.houseguests[s.houseguests.length-1];
+    // The 17th houseguest is NOT in the house until revealed after the premiere competitions.
+    seventeenth.seventeenth=true;seventeenth.unrevealed=true;seventeenth.active=false;
+    const sixteen=s.houseguests.filter(h=>h.id!==seventeenth.id);
+    const sixteenIds=new Set(sixteen.map(h=>h.id));
+    const groups=buildPremiereGroups(sixteen);
     const universeTypes=["premiere-nom-scramble","premiere-nom-humili","premiere-nom-comic","premiere-nom-scary"];
     const universeNames=["Scramble-verse","Humili-verse","Comic-verse","Scary-verse"];
-    s.premiereGroups=groups.map((g,i)=>({id:`group-${i+1}`,universe:universeNames[i],memberIds:g.map(p=>p.id)}));
+    s.premiereGroups=groups.map((g,i)=>({id:`group-${i+1}`,universe:universeNames[i],memberIds:g.map(p=>p.id),gender:groupGender(g)}));
     const preNominees=[];
     groups.forEach((group,i)=>{
       const comp=C().runCompetition(group,{week:1,type:universeTypes[i]});
@@ -231,9 +259,21 @@
       const loserHg=hg(s,loser.id);
       loserHg.nominated=true;
       preNominees.push(loserHg);
-      log(s,{week:1,phase:"premiere",type:"premiere-nomination",winnerId:comp.winner.id,evictedId:loserHg.id,participants:group.map(p=>p.id),competition:comp,title:`${universeNames[i]} Nomination Competition — ${comp.label}`,lines:[`${displayName(comp.winner)} wins the ${universeNames[i]} qualifier.`,`${displayName(loserHg)} finishes last and is automatically nominated for eviction — before an HOH is even crowned.`]});
+      const gg=groupGender(group);
+      const lines=[...(gg!=="mixed"?[`This group is all ${gg}.`]:[]),`${displayName(comp.winner)} wins the ${universeNames[i]} competition.`,`${displayName(loserHg)} finishes last and is automatically nominated for eviction — before an HOH is even crowned.`];
+      if(universeNames[i]==="Scary-verse"){
+        lines.push(`${displayName(loserHg)} is also dragged into the Nether Region for an unknown amount of time.`);
+        s.netherRegion.history.push({week:1,sentId:loserHg.id,senderId:null});
+      }
+      log(s,{week:1,phase:"premiere",type:"premiere-nomination",winnerId:comp.winner.id,evictedId:loserHg.id,participants:group.map(p=>p.id),competition:comp,title:`${universeNames[i]} Nomination Competition — ${comp.label}`,data:{groupGender:gg},lines});
     });
-    const hohPool=sixteen.filter(p=>!preNominees.some(n=>n.id===p.id));
+
+    // Reveal the 17th houseguest AFTER the premiere night competitions.
+    seventeenth.unrevealed=false;seventeenth.active=true;
+    log(s,{week:1,phase:"premiere",type:"seventeenth-houseguest",winnerId:seventeenth.id,participants:[seventeenth.id],title:"The Seventeenth Houseguest",lines:[`Following the conclusion of the premiere night competitions, a surprise seventeenth houseguest is revealed: ${displayName(seventeenth)}.`,`${displayName(seventeenth)} joins the game and will compete in the first Head of Household competition. They were not part of the nomination competitions, so they cannot be one of the four nominees.`]});
+
+    // HOH: everyone except the four nominees (12 of the original sixteen + the 17th = 13 players).
+    const hohPool=living(s).filter(p=>!preNominees.some(n=>n.id===p.id));
     const comp=C().runCompetition(hohPool,{week:1,type:"hoh"});
     const hoh=comp.winner;
     s.currentHOH=hoh.id;s._priorHohIds=[hoh.id];
@@ -246,27 +286,39 @@
     s.nominees=remain.map(p=>p.id);
     const plan=planTarget(s,hoh,remain);
     s.intendedTarget=plan.text;s.targetHistory=[{text:plan.text,reason:"Initial target"}];
-    runVetoCycle(s,1,hohPool.concat(remain),"pov");
-    evictionCycle(s,1,hohPool);
-    seventeenth.safe=false;
-    log(s,{week:1,phase:"premiere",type:"seventeenth-houseguest",winnerId:seventeenth.id,participants:[seventeenth.id],title:"The Seventeenth Houseguest",lines:[`A surprise seventeenth houseguest, ${displayName(seventeenth)}, joins the game after sitting out the premiere competitions — safe from this week's nomination, but eligible for everything from here on.`]});
+    log(s,{week:1,phase:"premiere",type:"nominations",hohId:hoh.id,nomineeIds:s.nominees,intendedTarget:s.intendedTarget,targetHistory:s.targetHistory,title:"Nomination Ceremony — After the HOH Save",lines:[`With ${saved.map(displayName).join(" and ")} saved, ${remain.map(displayName).join(" and ")} are the Week 1 nominees.`]});
+
+    runVetoCycle(s,1,living(s),"pov");
+    runExpulsion(s,1,sixteenIds);   // after the Veto ceremony, before the live eviction
+    evictionCycle(s,1);
   }
 
-  /* ------------------------------- NETHER REGION ------------------------------- */
-  function runNetherRegion(s,week,hohComp,hoh){
+  /* ------------------------------- NETHER REGION (WEEK 2) ------------------------------- */
+  // Runner-up is trapped, then sends A (safe for the week); A then sends B (ineligible for the Veto).
+  function netherPhaseOne(s,week,hohComp,hoh){
     const ranking=[...(hohComp.ranking||[])].sort((a,b)=>b.score-a.score);
-    const runnerUpEntry=ranking.find(r=>r.id!==hoh.id);
-    if(!runnerUpEntry)return;
-    const runnerUp=hg(s,runnerUpEntry.id);
-    if(!runnerUp||!runnerUp.active)return;
+    const entry=ranking.find(r=>r.id!==hoh.id);
+    if(!entry)return null;
+    const runnerUp=hg(s,entry.id);
+    if(!runnerUp||!runnerUp.active)return null;
     const pool=living(s).filter(p=>p.id!==hoh.id&&p.id!==runnerUp.id);
+    if(!pool.length)return null;
+    const safe=pool.map(p=>({p,score:relationshipScore(s,runnerUp,p)+Math.random()*15})).sort((a,b)=>b.score-a.score)[0].p;
+    safe.safe=true;
+    s.netherRegion.history.push({week,senderId:runnerUp.id,sentId:safe.id,role:"safe"});
+    log(s,{week,phase:s.phase,type:"nether-region",winnerId:safe.id,hohId:hoh.id,participants:[runnerUp.id,safe.id],data:{labels:["TRAPPED — SENDS","SENT — SAFE"]},title:"The Nether Region",lines:[`${displayName(runnerUp)} finishes second in the HOH competition and is trapped in the Nether Region.`,`On returning, ${displayName(runnerUp)} must send another houseguest: ${displayName(safe)} is sent to the Nether Region and is safe for the week.`]});
+    return {runnerUp,safe};
+  }
+  function netherPhaseTwo(s,week,hoh,ctx){
+    if(!ctx)return;
+    const noms=new Set(s.nominees);
+    // The HOH and nominees are immune from being sent because they are already in the Veto.
+    const pool=living(s).filter(p=>p.id!==hoh.id&&!noms.has(p.id)&&p.id!==ctx.safe.id&&p.id!==ctx.runnerUp.id);
     if(!pool.length)return;
-    const scored=pool.map(p=>({p,score:relationshipScore(s,runnerUp,p)+Math.random()*15})).sort((a,b)=>b.score-a.score);
-    const sent=scored[0].p;
-    sent.safe=true;
-    sent.netherRegionIneligiblePOV=true;
-    s.netherRegion.history.push({week,senderId:runnerUp.id,sentId:sent.id});
-    log(s,{week,phase:s.phase,type:"nether-region",winnerId:sent.id,hohId:hoh.id,participants:[runnerUp.id,sent.id],title:"The Nether Region",lines:[`As runner-up in this week's HOH, ${displayName(runnerUp)} must send a houseguest to the Nether Region.`,`${displayName(sent)} is sent to the Nether Region — safe from nomination this week, but ineligible to play in the Veto.`]});
+    const last=pool.map(p=>({p,score:relationshipScore(s,ctx.safe,p)+Math.random()*15})).sort((a,b)=>b.score-a.score)[0].p;
+    last.netherRegionIneligiblePOV=true;
+    s.netherRegion.history.push({week,senderId:ctx.safe.id,sentId:last.id,role:"no-veto"});
+    log(s,{week,phase:s.phase,type:"nether-region",winnerId:last.id,hohId:hoh.id,participants:[ctx.safe.id,last.id],data:{labels:["SENDS","SENT — NO VETO"]},title:"The Nether Region",lines:[`When ${displayName(ctx.safe)} returns, they must send one more houseguest.`,`${displayName(last)} is sent to the Nether Region and is ineligible to play in the Power of Veto.`]});
   }
 
   /* --------------------------------- STANDARD WEEK --------------------------------- */
@@ -276,6 +328,13 @@
     if(pool.length<2)pool=living(s);
     return pool;
   }
+  function runLuxury(s,week){
+    const players=living(s);
+    const comp=C().runCompetition(players,{week,type:"luxury"});
+    if(!comp)return;
+    const prize=comp.prize?` $${Number(comp.prize).toLocaleString("en-US")}`:"";
+    log(s,{week,phase:s.phase,type:"luxury",winnerId:comp.winner.id,participants:players.map(p=>p.id),competition:comp,title:`Luxury Competition — ${comp.label}`,lines:[`${displayName(comp.winner)} wins the luxury competition${prize?` and${prize}`:""}. It has no effect on nominations or eviction.`]});
+  }
   function runStandardWeek(s,week){
     s.week=week;s.phase="standard";
     s.houseguests.forEach(h=>{h.safe=false;h.nominated=false;h.netherRegionIneligiblePOV=false;});
@@ -284,25 +343,29 @@
     const hoh=comp.winner;
     s.currentHOH=hoh.id;s._priorHohIds=[hoh.id];
     log(s,{week,phase:"standard",type:"hoh",winnerId:hoh.id,participants:pool.map(p=>p.id),competition:comp,title:`Head of Household — ${comp.label}`,lines:[`${displayName(hoh)} wins HOH.`]});
-    if(CFG().netherRegionWeeks.includes(week))runNetherRegion(s,week,comp,hoh);
+    if(week===3){
+      const buddy=pick(living(s).filter(p=>p.id!==hoh.id));
+      log(s,{week,phase:"standard",type:"multiverse-note",label:"SNOT-A-WINNER",winnerId:hoh.id,participants:[hoh.id,buddy?.id].filter(Boolean),title:"Snot-a-Winner",lines:[`${displayName(hoh)} will be \"snotted\" at random intervals for the next 24 hours.`,`Each time, ${displayName(hoh)} must choose another houseguest to take the punishment with them${buddy?` — starting with ${displayName(buddy)}`:""}.`]});
+    }
+    if(week===6){
+      log(s,{week,phase:"standard",type:"multiverse-note",label:"HUMILI-WEEK",winnerId:hoh.id,participants:[hoh.id],title:"Humili-Week",lines:[`Everyone except ${displayName(hoh)} is a Have-Not this week, taking turns sleeping in the Have-Not Room.`,`Houseguests must announce whenever they use the bathroom. If the Stink-o-meter ever hits 10/10, everyone wears gas masks until the air is no longer stinky.`,`At the nomination ceremony the HOH names the safe houseguests by pieing them in the face.`]});
+    }
+    const nether=CFG().netherRegionWeeks.includes(week)?netherPhaseOne(s,week,comp,hoh):null;
     const noms=chooseNominees(s,hoh,living(s));
     logNominations(s,week,hoh,noms,week===6?"Nomination Ceremony — Pie in the Face":"Nomination Ceremony");
-    let povPool=living(s).filter(p=>!p.netherRegionIneligiblePOV||p.id===hoh.id||s.nominees.includes(p.id));
+    netherPhaseTwo(s,week,hoh,nether);
+    const povPool=living(s).filter(p=>!p.netherRegionIneligiblePOV||p.id===hoh.id||s.nominees.includes(p.id));
     runVetoCycle(s,week,povPool,"pov");
+    if(week===13)runLuxury(s,week);
+    if(week===CFG().invincibilityWeek)runInvincibilityComp(s,week);
     const evictee=evictionCycle(s,week);
-    if(week===CFG().invincibilityWeek){
-      runInvincibilityComp(s,week);
-      maybeUseInvincibility(s,week,evictee);
-    }else if(s.invincibility&&!s.invincibility.used&&s.invincibility.chancesLeft>0){
-      maybeUseInvincibility(s,week,evictee);
-    }
+    if(s.invincibility&&!s.invincibility.used&&s.invincibility.chancesLeft>0)maybeUseInvincibility(s,week,evictee);
     return evictee;
   }
 
   /* ------------------------------ POWER OF INVINCIBILITY ------------------------------ */
   function runInvincibilityComp(s,week){
-    const hoh=hg(s,s.currentHOH);
-    const pool=shuffle(living(s).filter(p=>p.id!==hoh.id)).slice(0,4);
+    const pool=shuffle(living(s)).slice(0,4);
     if(pool.length<2)return;
     const comp=C().runCompetition(pool,{week,type:"invincibility"});
     const winner=comp.winner;
@@ -317,7 +380,10 @@
     if(!holder)return false;
     const isSelf=evictee.id===holder.id;
     const bond=isSelf?100:relationshipScore(s,holder,evictee);
-    const willUse=holder.active&&(isSelf?Math.random()<0.65:bond>46);
+    // Only two evictions are eligible. To keep the wiki's 14-week structure the power is used by the
+    // second eviction at the latest (set invincibilityMustBeUsed:false in the config to allow it to expire).
+    const mustUse=CFG().invincibilityMustBeUsed!==false&&inv.chancesLeft<=0;
+    const willUse=isSelf||mustUse||bond>46;
     if(!willUse){
       if(inv.chancesLeft<=0){
         log(s,{week,phase:s.phase,type:"invincibility",winnerId:holder.id,participants:[holder.id],title:"BB Power of Invincibility — Expires",lines:[`${displayName(holder)} lets the BB Power of Invincibility expire without using it.`]});
@@ -328,7 +394,7 @@
     const outgoingHohId=s.currentHOH;
     undoEviction(evictee,s);
     s._priorHohIds=[];
-    log(s,{week,phase:s.phase,type:"invincibility-save",winnerId:holder.id,evictedId:evictee.id,participants:[holder.id,evictee.id],title:"BB Power of Invincibility — Used",lines:[`${displayName(holder)} uses the BB Power of Invincibility to immediately bring ${isSelf?"themselves":displayName(evictee)} back into the game.`,`Because both of this week's nominees are staying in the house, ${displayName(hg(s,outgoingHohId))} is allowed to compete in the next HOH despite normally sitting out.`]});
+    log(s,{week,phase:s.phase,type:"invincibility-save",winnerId:holder.id,evictedId:evictee.id,participants:[holder.id,evictee.id],title:"BB Power of Invincibility — Used",lines:[`${displayName(holder)} uses the BB Power of Invincibility to immediately bring ${isSelf?"themselves":displayName(evictee)} back into the game.`,`Because both of this week's nominees are staying in the game, ${displayName(hg(s,outgoingHohId))} is allowed to compete in the next HOH.`]});
     return true;
   }
 
@@ -340,7 +406,7 @@
     const comp1=C().runCompetition(pool1,{week,type:"hoh"});
     const hoh1=comp1.winner;
     s.currentHOH=hoh1.id;
-    log(s,{week,phase:"double-eviction",type:"hoh",winnerId:hoh1.id,participants:pool1.map(p=>p.id),competition:comp1,title:`Head of Household — ${comp1.label}`,lines:[`${displayName(hoh1)} wins the first HOH of the Scary Week Double Eviction.`]});
+    log(s,{week,phase:"double-eviction",type:"hoh",winnerId:hoh1.id,participants:pool1.map(p=>p.id),competition:comp1,title:`Head of Household — ${comp1.label}`,lines:[`${displayName(hoh1)} wins the first HOH of Scary Week.`]});
     const noms1=chooseNominees(s,hoh1,living(s));
     logNominations(s,week,hoh1,noms1);
     runVetoCycle(s,week,living(s),"pov");
@@ -351,7 +417,7 @@
     const comp2=C().runCompetition(pool2,{week,type:"hoh-round2"});
     const hoh2=comp2.winner;
     s.currentHOH=hoh2.id;
-    log(s,{week,phase:"double-eviction",type:"hoh-round2",winnerId:hoh2.id,participants:pool2.map(p=>p.id),competition:comp2,title:`Head of Household (Round 2) — ${comp2.label}`,lines:[`${displayName(hoh2)} wins the second HOH of the Scary Week Double Eviction.`]});
+    log(s,{week,phase:"double-eviction",type:"hoh-round2",winnerId:hoh2.id,participants:pool2.map(p=>p.id),competition:comp2,title:`Head of Household (Round 2) — ${comp2.label}`,lines:[`${displayName(hoh2)} wins the second HOH of the night.`]});
     const noms2=chooseNominees(s,hoh2,living(s));
     logNominations(s,week,hoh2,noms2);
     runVetoCycle(s,week,living(s),"pov-round2");
@@ -360,28 +426,33 @@
 
     s.zombies={week,zombieIds:[evictee1?.id,evictee2?.id].filter(Boolean),advantageWinnerId:null,returnedId:null,eliminatedId:null};
     s._priorHohIds=[hoh2.id];
-    log(s,{week,phase:"double-eviction",type:"zombie-eviction",participants:s.zombies.zombieIds,title:"Big Brother Zombies",lines:[`${(s.zombies.zombieIds.map(id=>displayName(hg(s,id)))).join(" and ")} both become Big Brother Zombies rather than leaving for good — they'll move back into the house tonight.`,`There will be no HOH or Veto competition next week. Instead, the two Zombies will face off for the right to fully return to the game.`]});
+    log(s,{week,phase:"double-eviction",type:"zombie-eviction",participants:s.zombies.zombieIds,title:"Big Brother Zombies",lines:[`${(s.zombies.zombieIds.map(id=>displayName(hg(s,id)))).join(" and ")} both become Big Brother Zombies and move back into the house tonight.`,`There will be no HOH or Veto competition next week. The Zombies will compete for the right to return to the game; the other is out for good.`]});
   }
   function runZombieResolutionWeek(s,week){
     s.week=week;s.phase="zombie-resolution";
     const zombies=(s.zombies?.zombieIds||[]).map(id=>hg(s,id)).filter(Boolean);
     if(zombies.length<2){
-      // Safety net: if for some reason only one zombie exists, they simply return.
       if(zombies.length===1){undoEviction(zombies[0],s);s.zombies.returnedId=zombies[0].id;}
       s._priorHohIds=[];
       return;
     }
     const rumble=C().runCompetition(zombies,{week,type:"resurrection-rumble"});
-    const advantageWinner=rumble.winner;
-    s.zombies.advantageWinnerId=advantageWinner.id;
-    log(s,{week,phase:"zombie-resolution",type:"resurrection-rumble",winnerId:advantageWinner.id,participants:zombies.map(p=>p.id),competition:rumble,title:`Resurrection Rumble — ${rumble.label}`,lines:[`With no HOH or Veto this week, the two Zombies compete for a game advantage.`,`${displayName(advantageWinner)} wins the advantage heading into the final showdown.`]});
-    const doOrDie=C().runCompetition(zombies,{week,type:"do-or-die",advantageId:advantageWinner.id});
-    const winner=doOrDie.winner;
+    const adv=rumble.winner,other=zombies.find(p=>p.id!==adv.id);
+    s.zombies.advantageWinnerId=adv.id;
+    const skill=h=>(h.ratings?.physical||50)*.5+(h.ratings?.general||50)*.3+(h.ratings?.mental||50)*.2;
+    const selfAttempt=skill(adv)>=skill(other)-5;
+    const attempter=selfAttempt?adv:other;
+    log(s,{week,phase:"zombie-resolution",type:"resurrection-rumble",winnerId:adv.id,participants:zombies.map(p=>p.id),competition:rumble,title:`Resurrection Rumble — ${rumble.label}`,lines:[`With no HOH or Veto this week, the two Zombies compete in a three-round points competition.`,`${displayName(adv)} wins the advantage and chooses ${selfAttempt?"to attempt the final task themselves":`to force ${displayName(other)} to attempt the final task`}.`]});
+    // Do or Die: the attempter must complete the task in the time limit.
+    const succeed=Math.random()<clamp(skill(attempter)/100*.85+.1,.15,.92);
+    const winner=succeed?attempter:zombies.find(p=>p.id!==attempter.id);
     const loser=zombies.find(p=>p.id!==winner.id);
+    const dod=C().runCompetition([attempter],{week,type:"do-or-die"});
+    dod.winner=winner;
     s.zombies.returnedId=winner.id;s.zombies.eliminatedId=loser.id;
     undoEviction(winner,s);
     loser.zombie=false;
-    log(s,{week,phase:"zombie-resolution",type:"do-or-die",winnerId:winner.id,evictedId:loser.id,participants:zombies.map(p=>p.id),competition:doOrDie,title:`Do or Die — ${doOrDie.label}`,lines:[`${displayName(winner)} wins and returns to the game as if never evicted.`,`${displayName(loser)} is out of the house for good.`,`Because there were no competitions this week, the outgoing HOH is allowed to compete again next week.`]});
+    log(s,{week,phase:"zombie-resolution",type:"do-or-die",winnerId:winner.id,evictedId:loser.id,participants:zombies.map(p=>p.id),competition:dod,title:`Do or Die — ${dod.label}`,lines:[`${displayName(attempter)} attempts the final task ${succeed?"and completes it within the time limit":"but fails to complete it in time"}.`,`${displayName(winner)} returns to the game as if never evicted; ${displayName(loser)} is out of the house for good.`,`Because there were no competitions this week, the outgoing HOH is allowed to compete again next week.`]});
     s._priorHohIds=[];
   }
 
@@ -393,7 +464,7 @@
     const comp1=C().runCompetition(pool1,{week,type:"hoh"});
     const hoh1=comp1.winner;
     s.currentHOH=hoh1.id;
-    log(s,{week,phase:"double-eviction",type:"hoh",winnerId:hoh1.id,participants:pool1.map(p=>p.id),competition:comp1,title:`Head of Household — ${comp1.label}`,lines:[`${displayName(hoh1)} wins the first HOH of tonight's Double Eviction.`]});
+    log(s,{week,phase:"double-eviction",type:"hoh",winnerId:hoh1.id,participants:pool1.map(p=>p.id),competition:comp1,title:`Head of Household — ${comp1.label}`,lines:[`${displayName(hoh1)} wins the first HOH of the week.`]});
     const noms1=chooseNominees(s,hoh1,living(s));
     logNominations(s,week,hoh1,noms1);
     runVetoCycle(s,week,living(s),"pov");
@@ -420,21 +491,23 @@
     const hoh=comp.winner;
     s.currentHOH=hoh.id;
     s.comicWeek={week,invisibleHohId:hoh.id};
-    log(s,{week,phase:"standard",type:"hoh",winnerId:hoh.id,participants:pool.map(p=>p.id),competition:comp,title:`Head of Household — ${comp.label}`,lines:[`${displayName(hoh)} wins HOH — and, under the Power of Invisibility, will operate in total secret for the rest of the week.`]});
+    log(s,{week,phase:"standard",type:"hoh",winnerId:hoh.id,participants:pool.map(p=>p.id),competition:comp,title:`Head of Household — ${comp.label}`,lines:[`${displayName(hoh)} wins HOH.`]});
+    log(s,{week,phase:"standard",type:"multiverse-note",label:"POWER OF INVISIBILITY",winnerId:hoh.id,participants:[hoh.id],title:"BB Power of Invisibility",lines:[`Under the Power of Invisibility, ${displayName(hoh)} completes their reign in secret.`,`Because of this, ${displayName(hoh)} is allowed to compete in next week's HOH despite normally sitting out.`]});
     const noms=chooseNominees(s,hoh,living(s));
     logNominations(s,week,hoh,noms);
-    runVetoCycle(s,week,living(s),"pov");
-    log(s,{week,phase:s.phase,type:"invincibility",winnerId:hoh.id,participants:[hoh.id],title:"Power of Multiplicity",lines:[`The Power of Multiplicity puts a second, fully separate Power of Veto up for grabs this week.`]});
-    runVetoCycle(s,week,living(s),"pov-multiplicity");
+    const v1=runVetoCycle(s,week,living(s),"pov",{field:"all",title:"POV Players — All Houseguests",line:"Under the Power of Multiplicity every remaining houseguest competes in the first Veto."});
+    log(s,{week,phase:"standard",type:"multiverse-note",label:"POWER OF MULTIPLICITY",winnerId:v1.winner.id,participants:[v1.winner.id],title:"BB Power of Multiplicity",lines:[`The Power of Multiplicity puts a second Power of Veto up for grabs this week.`,`${displayName(v1.winner)} won the first Veto and is barred from playing in the second.`]});
+    const field2=living(s).filter(p=>p.id!==v1.winner.id);
+    runVetoCycle(s,week,living(s),"pov-multiplicity",{field:field2,eventType:"pov-players-multiplicity",title:"Second Veto Players",line:`Every houseguest except ${displayName(v1.winner)} competes in the second Veto.`});
+    runLuxury(s,week);
     const evictee=evictionCycle(s,week);
     s._priorHohIds=[];
-    log(s,{week,phase:s.phase,type:"invincibility",winnerId:hoh.id,participants:[hoh.id],title:"Power of Invisibility — Precedent",lines:[`Because this week's HOH operated in secret, ${displayName(hoh)} is allowed to compete in next week's HOH despite normally sitting out.`]});
     return evictee;
   }
 
   /* ----------------------------------- FINALE ---------------------------------- */
   function runFinale(s){s.week="Final";s.phase="finale";const three=living(s);if(three.length!==3)return;const p1=C().runCompetition(three,{week:14,type:"final-hoh-1"});log(s,{week:"Final",phase:"finale",type:"final3-part1",winnerId:p1.winner.id,participants:three.map(p=>p.id),competition:p1,title:`Final HOH Part 1 — ${p1.label}`,lines:[`${displayName(p1.winner)} wins Part 1 and advances directly to Part 3.`]});const rem=three.filter(p=>p.id!==p1.winner.id);const p2=C().runCompetition(rem,{week:14,type:"final-hoh-2"});log(s,{week:"Final",phase:"finale",type:"final3-part2",winnerId:p2.winner.id,participants:rem.map(p=>p.id),competition:p2,title:`Final HOH Part 2 — ${p2.label}`,lines:[`${displayName(p2.winner)} wins Part 2 and advances to Part 3.`]});const p3=C().runCompetition([p1.winner,p2.winner],{week:14,type:"final-hoh-3"});const finalHoh=p3.winner;const other=three.filter(p=>p.id!==finalHoh.id);const chosen=R().decideFinalTwoPick(s,finalHoh,other);const third=other.find(p=>p.id!==chosen.id);log(s,{week:"Final",phase:"finale",type:"final3-part3",winnerId:finalHoh.id,participants:[p1.winner.id,p2.winner.id],competition:p3,title:`Final HOH Part 3 — ${p3.label}`,lines:[`${displayName(finalHoh)} wins Part 3 and becomes the final HOH.`]});third.active=false;third.evicted=true;third.placement=3;third.juryMember=true;if(!s.jury.includes(third.id))s.jury.push(third.id);s.evicted.push(third.id);s.currentHOH=finalHoh.id;log(s,{week:"Final",phase:"finale",type:"final-decision",hohId:finalHoh.id,thirdPlaceId:third.id,finalistIds:[finalHoh.id,chosen.id],title:"Final HOH's Decision",lines:[`${displayName(finalHoh)} takes ${displayName(chosen)} to the Final 2 and evicts ${displayName(third)}.`,`${displayName(third)} finishes in 3rd place and joins the jury.`]});const finalists=[finalHoh,chosen],jurors=s.jury.map(id=>hg(s,id)).filter(Boolean),tally={[finalists[0].id]:0,[finalists[1].id]:0};s._juryVotes=[];jurors.forEach(j=>{const vote=R().decideJuryVote(s,j,finalists[0],finalists[1]);tally[vote]++;s._juryVotes.push({voterId:j.id,targetId:vote});});log(s,{week:"Final",phase:"finale",type:"jury-vote",votes:s._juryVotes,finalistIds:finalists.map(p=>p.id),title:"The Jury Votes",lines:s._juryVotes.map(v=>`${displayName(hg(s,v.voterId))} votes for ${displayName(hg(s,v.targetId))}.`)});const winnerId=tally[finalists[0].id]>=tally[finalists[1].id]?finalists[0].id:finalists[1].id;const runnerId=winnerId===finalists[0].id?finalists[1].id:finalists[0].id;hg(s,winnerId).placement=1;hg(s,runnerId).placement=2;hg(s,winnerId).active=false;hg(s,runnerId).active=false;
-    const afpCandidates=s.houseguests.slice();
+    const afpCandidates=s.houseguests.filter(h=>!h.expelled);
     const afpScores=afpCandidates.map(h=>{const others=afpCandidates.filter(x=>x.id!==h.id);const social=Number(h.ratings?.social||50),general=Number(h.ratings?.general||50);const avgRel=others.length?others.reduce((sum,o)=>sum+relationshipScore(s,h,o),0)/others.length:50;return {id:h.id,score:social*.45+general*.20+avgRel*.20+Math.random()*15};}).sort((a,b)=>b.score-a.score);
     const afpId=afpScores[0]?.id||winnerId;const raw={};afpScores.forEach(x=>raw[x.id]=Math.max(.5,x.score));const total=Object.values(raw).reduce((a,b)=>a+b,0)||1;const afpVotes={};Object.keys(raw).forEach(id=>afpVotes[id]=Math.max(1,Math.round(raw[id]/total*100000)));const voteTotal=Object.values(afpVotes).reduce((a,b)=>a+b,0);afpVotes[afpId]+=(100000-voteTotal);
     s.finale={winnerId,runnerUpId:runnerId,thirdPlaceId:third.id,finalHohId:finalHoh.id,votes:tally,jurySize:jurors.length,prize:750000,runnerUpPrize:75000,americasFavoritePrize:25000,americasFavoriteId:afpId,americasFavoriteVotes:afpVotes};s.phase="complete";log(s,{week:"Final",phase:"finale",type:"winner",winnerId,runnerUpId:runnerId,thirdPlaceId:third.id,finalistIds:[winnerId,runnerId],afpId,afpVotes,title:`${displayName(hg(s,winnerId))} Wins Big Brother!`,lines:[`By a vote of ${tally[winnerId]}-${tally[runnerId]}, ${displayName(hg(s,winnerId))} wins Big Brother.`,`${displayName(hg(s,runnerId))} finishes as the Runner-Up and receives $75,000.`,`America's Favorite Player: ${displayName(hg(s,afpId))} wins $25,000.`]});}
@@ -446,10 +519,10 @@
     s.premiereGroups=[];s.netherRegion={history:[]};s.invincibility=null;s.zombies=null;s.comicWeek=null;
     s._departureOrder=[];
     s.season.evictionCount=0;s.season.castSize=s.houseguests.length;s.teams=[];
-    s.houseguests.forEach(h=>{h.active=true;h.safe=false;h.nominated=false;h.juryMember=false;h.evicted=false;h.placement=null;h.juryOrder=0;h.zombie=false;h.netherRegionIneligiblePOV=false;});
+    s.houseguests.forEach(h=>{h.active=true;h.safe=false;h.nominated=false;h.juryMember=false;h.evicted=false;h.placement=null;h.juryOrder=0;h.zombie=false;h.netherRegionIneligiblePOV=false;h.expelled=false;h.unrevealed=false;h.seventeenth=false;});
     runPremiereWeek(s);
-    let week=2,guard=0;
-    while(living(s).length>3&&week<=40&&guard<50){
+    const lastWeek=CFG().seasonWeeks||14;
+    for(let week=2;week<=lastWeek&&living(s).length>3;week++){
       if(week===CFG().zombieWeek&&living(s).length>=6){
         runZombieDoubleEviction(s,week);
       }else if(week===CFG().zombieResolutionWeek){
@@ -461,8 +534,10 @@
       }else{
         runStandardWeek(s,week);
       }
-      week++;guard++;
     }
+    // Safety net only: the 14-week structure should already leave exactly three houseguests.
+    let guard=0;
+    while(living(s).length>3&&guard++<10)runStandardWeek(s,lastWeek);
     runFinale(s);
     s._departureOrder.forEach((id,i)=>{const h=hg(s,id);if(h)h.placement=s.season.castSize-i;});
     if(window.LiveFeeds?.addToSeason)window.LiveFeeds.addToSeason(s);
