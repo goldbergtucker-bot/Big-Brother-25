@@ -111,8 +111,8 @@
     const backdoor = byId(view, d.backdoorTargetId || view?.backdoorTargetId);
     if (!target && !backdoor) return "";
     return `<section class="target-panel">
-      ${target ? `<div><span>HOH'S INTENDED TARGET</span><strong>${esc(displayText(target))}</strong></div>` : ""}
-      ${backdoor ? `<div><span>POTENTIAL BACKDOOR TARGET</span><strong>${esc(displayName(backdoor))}</strong></div>` : ""}
+      ${target ? `<div><span>${backdoor ? "HOH'S BACKDOOR TARGET" : "HOH'S INTENDED TARGET"}</span><strong>${esc(displayText(target))}</strong></div>` : ""}
+      ${backdoor && displayText(target) !== displayName(backdoor) ? `<div><span>POTENTIAL BACKDOOR TARGET</span><strong>${esc(displayName(backdoor))}</strong></div>` : ""}
     </section>`;
   }
 
@@ -425,7 +425,7 @@
     }
     const final=state.houseguests.slice().sort((a,b)=>(a.placement||99)-(b.placement||99));
     const f=state.finale||{},winner=byId(null,f.winnerId),runner=byId(null,f.runnerUpId),afp=byId(null,f.americasFavoriteId);
-    const awardCards=`<div class="final-awards">${winner?`<div class="final-award winner-award"><span>WINNER</span>${portrait(winner,"award-portrait")}<strong>${esc(name(winner))}</strong><small>$750,000 · ${Number(f.votes?.[winner.id]||0)} Votes</small></div>`:""}${runner?`<div class="final-award runner-award"><span>RUNNER-UP</span>${portrait(runner,"award-portrait")}<strong>${esc(name(runner))}</strong><small>$75,000 · ${Number(f.votes?.[runner.id]||0)} Votes</small></div>`:""}${afp?`<div class="final-award afp-award"><span>AMERICA'S FAVORITE PLAYER</span>${portrait(afp,"award-portrait")}<strong>${esc(name(afp))}</strong><small>$25,000</small></div>`:""}</div>`;
+    const awardCards=`<div class="final-awards">${winner?`<div class="final-award winner-award"><span>WINNER</span>${portrait(winner,"award-portrait")}<strong>${esc(name(winner))}</strong><small>$750,000 · ${Number(f.votes?.[winner.id]||0)} Votes</small></div>`:""}${runner?`<div class="final-award runner-award"><span>RUNNER-UP</span>${portrait(runner,"award-portrait")}<strong>${esc(name(runner))}</strong><small>$75,000 · ${Number(f.votes?.[runner.id]||0)} Votes</small></div>`:""}${afp?`<div class="final-award afp-award"><span>AMERICA'S FAVORITE PLAYER</span>${portrait(afp,"award-portrait")}<strong>${esc(name(afp))}</strong><small>$50,000</small></div>`:""}</div>`;
     const rows=[];
     for(let i=0;i<final.length;i+=5){ rows.push(final.slice(i,i+5)); }
     // The screenshot-inspired desktop composition is 5 / 6 / 5 for a 16-player cast.
@@ -507,6 +507,7 @@
         final:finalNames.length?finalNames.join(" and "):"—",
         evicted:evicted?`${name(evicted)}${Number.isFinite(voteA)&&Number.isFinite(voteB)?` (${voteA}-${voteB} Vote${tie?" · HOH tie-break counted":""})`:""}`:"—",
         expelled:expelled?name(expelled):null,
+        strategy:noms.strategy==='backdoor'?`Backdoor attempt on ${name(byId(noms.snapshot,noms.backdoorTargetId))}${noms.strategyReason?` (${noms.strategyReason})`:''}${used&&replacementNames.includes(name(byId(noms.snapshot,noms.backdoorTargetId)))?' — worked':' — failed'}`:noms.strategy==='duo'?`Nominated an obvious duo (${noms.strategyReason})`:null,
         sortWeek:Number(noms.week)||0,
         sortIndex:nomIndex
       });
@@ -520,7 +521,7 @@
       return;
     }
     const rows=weeklySummaryRows();
-    const cards=rows.map(r=>`<article class="weekly-summary-card"><h3>${esc(r.label)}</h3><div class="weekly-summary-rows"><div><strong>HoH Winner:</strong><span>${esc(r.hoh)}</span></div>${r.wildcard?`<div><strong>Wildcard Winner:</strong><span>${esc(r.wildcard)}</span></div>`:""}<div><strong>Initial Nominees:</strong><span>${esc(r.initial)}</span></div><div><strong>PoV Winner:</strong><span>${esc(r.pov)}</span></div><div><strong>Veto Used:</strong><span>${esc(r.used)}</span></div><div><strong>Replacement:</strong><span>${esc(r.replacement)}</span></div><div><strong>Final Nominees:</strong><span>${esc(r.final)}</span></div>${r.expelled?`<div><strong>Expelled:</strong><span>${esc(r.expelled)}</span></div>`:""}<div><strong>Evicted:</strong><span>${esc(r.evicted)}</span></div></div></article>`).join("");
+    const cards=rows.map(r=>`<article class="weekly-summary-card"><h3>${esc(r.label)}</h3><div class="weekly-summary-rows"><div><strong>HoH Winner:</strong><span>${esc(r.hoh)}</span></div>${r.wildcard?`<div><strong>Wildcard Winner:</strong><span>${esc(r.wildcard)}</span></div>`:""}<div><strong>Initial Nominees:</strong><span>${esc(r.initial)}</span></div><div><strong>PoV Winner:</strong><span>${esc(r.pov)}</span></div><div><strong>Veto Used:</strong><span>${esc(r.used)}</span></div><div><strong>Replacement:</strong><span>${esc(r.replacement)}</span></div>${r.strategy?`<div><strong>HOH Strategy:</strong><span>${esc(r.strategy)}</span></div>`:""}<div><strong>Final Nominees:</strong><span>${esc(r.final)}</span></div>${r.expelled?`<div><strong>Expelled:</strong><span>${esc(r.expelled)}</span></div>`:""}<div><strong>Evicted:</strong><span>${esc(r.evicted)}</span></div></div></article>`).join("");
     tabContent.innerHTML=`<div class="tab-panel weekly-summary-panel"><h2>Weekly Summary</h2><p class="muted-note">A BrantSteele-style recap of every eviction cycle in the completed season.</p><div class="weekly-summary-list">${cards||"<p>No completed eviction weeks found.</p>"}</div></div>`;
   }
 
