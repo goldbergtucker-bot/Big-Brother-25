@@ -1,3 +1,4 @@
+[README.md](https://github.com/user-attachments/files/35837648/README.md)
 [README.md](https://github.com/user-attachments/files/35775229/README.md)
 # Big-Brother-25
 
@@ -23,3 +24,11 @@ Competition descriptions marked `verified:true` come from the wiki notes / episo
 
 ## Prizes
 Winner $750,000 · Runner-up $75,000 · America's Favorite Player $50,000
+
+## Veto rules
+- **Power of Multiplicity (Week 11):** two separate competitions. The whole house plays the first Veto; its winner sits out the second, which everyone else plays. There is **one** Veto ceremony: the second Veto's holder decides first and the first Veto's holder decides last, reacting to what happened.
+- A nominee the Veto is used on, any Veto holder and the HOH can **never** go up as the replacement. If no eligible replacement exists (e.g. the Final 4 picked player) the Veto cannot be used.
+
+## Backdoor strategy & continuity
+- A backdoor-planning HOH quietly tells their closest confidants/allies; an informed ally who wins the Veto uses it on a pawn so the target goes up. A backdoor target who wins the Veto often suspects it and declines, and a strategic friend of the target may refuse to use it.
+- A houseguest who was the HOH's real target and survives the block remembers it (their trust/rivalry toward that HOH shifts). As HOH they may go after that person later, sometimes with a backdoor, but a strategic HOH with a bigger target may set the grudge aside.
