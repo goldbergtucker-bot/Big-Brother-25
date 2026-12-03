@@ -314,16 +314,18 @@
       </div>`;
     } else if (entry.type === "veto-ceremony") {
       const hoh = byId(view, d.hohId);
-      const holder = byId(view, d.winnerId);
+      const holderIds = (d.holderIds && d.holderIds.length) ? d.holderIds : [d.winnerId];
+      const holders = holderIds.map(id => byId(view, id)).filter(Boolean);
+      const holder = holders[0];
       const nomineeIds = d.finalNomineeIds || d.nomineeIds || view?.nominees || [];
       const nominees = nomineeIds.map(id => byId(view, id)).filter(Boolean);
-      const combinedTop = holder && hoh && holder.id === hoh.id;
+      const combinedTop = holders.length === 1 && holder && hoh && holder.id === hoh.id;
       body += `<div class="ceremony-layout veto-ceremony-layout">
         <div class="ceremony-role-section">
           <div class="ceremony-label">${combinedTop ? "HEAD OF HOUSEHOLD / POV HOLDER" : "HEAD OF HOUSEHOLD"}</div>
           <div class="ceremony-hoh">${card(hoh, combinedTop ? "HOH / POV HOLDER" : "HOH")}</div>
         </div>
-        ${combinedTop ? "" : `<div class="ceremony-arrow">▼</div><div class="ceremony-role-section"><div class="ceremony-label">NOMINEES</div><div class="ceremony-players">${nominees.map(h=>card(h,"NOMINEE")).join("")}</div></div><div class="ceremony-arrow">▼</div><div class="ceremony-role-section"><div class="ceremony-label">POV HOLDER</div><div class="ceremony-players">${card(holder,"POV HOLDER")}</div></div>`}
+        ${combinedTop ? "" : `<div class="ceremony-arrow">▼</div><div class="ceremony-role-section"><div class="ceremony-label">NOMINEES</div><div class="ceremony-players">${nominees.map(h=>card(h,"NOMINEE")).join("")}</div></div><div class="ceremony-arrow">▼</div><div class="ceremony-role-section"><div class="ceremony-label">${holders.length>1?"POV HOLDERS — DECISION ORDER":"POV HOLDER"}</div><div class="ceremony-players">${holders.map((h,i)=>card(h,holders.length>1?(i===0?"2ND VETO · DECIDES 1ST":"1ST VETO · DECIDES LAST"):"POV HOLDER")).join("")}</div></div>`}
         ${combinedTop ? `<div class="ceremony-arrow">▼</div>` : ""}
         <div class="ceremony-role-section"><div class="ceremony-label">${combinedTop ? "FINAL NOMINEES" : (d.vetoUsed ? "FINAL NOMINEES" : "NOMINEES")}</div><div class="ceremony-players">${nominees.map(h=>card(h,"NOMINEE")).join("")}</div></div>
       </div>`;
@@ -507,7 +509,7 @@
         final:finalNames.length?finalNames.join(" and "):"—",
         evicted:evicted?`${name(evicted)}${Number.isFinite(voteA)&&Number.isFinite(voteB)?` (${voteA}-${voteB} Vote${tie?" · HOH tie-break counted":""})`:""}`:"—",
         expelled:expelled?name(expelled):null,
-        strategy:noms.strategy==='backdoor'?`Backdoor attempt on ${name(byId(noms.snapshot,noms.backdoorTargetId))}${noms.strategyReason?` (${noms.strategyReason})`:''}${used&&replacementNames.includes(name(byId(noms.snapshot,noms.backdoorTargetId)))?' — worked':' — failed'}`:noms.strategy==='duo'?`Nominated an obvious duo (${noms.strategyReason})`:null,
+        strategy:noms.strategy==='backdoor'?`Backdoor attempt on ${name(byId(noms.snapshot,noms.backdoorTargetId))}${noms.strategyReason?` (${noms.strategyReason})`:''}${used&&replacementNames.includes(name(byId(noms.snapshot,noms.backdoorTargetId)))?' — worked':' — failed'}`:noms.strategy==='duo'?`Nominated an obvious duo (${noms.strategyReason})`:noms.strategy==='revenge'?`Went after ${name(byId(noms.snapshot,noms.strategyTargetId))} (${noms.strategyReason})`:null,
         sortWeek:Number(noms.week)||0,
         sortIndex:nomIndex
       });
