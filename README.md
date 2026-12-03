@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/35720656/README.md)
+[README.md](https://github.com/user-attachments/files/35775229/README.md)
 # Big-Brother-25
 
 Custom Big Brother 25 season simulator. Structure follows the BB25 (US) page on the Big Brother Wiki:
@@ -15,3 +15,11 @@ https://bigbrother.fandom.com/wiki/Big_Brother_25_(US)
 - `netherRegionWeeks`: `[2]`.
 
 Competition descriptions marked `verified:true` come from the wiki notes / episode recaps; others are intentionally short.
+
+## Strategic nominations (optional, never automatic)
+- **Backdoors:** a strategic HOH occasionally nominates two pawns hoping the Veto is used so a real target (competition threat, opposing strategic player, or rival) goes up as the replacement. The more strategic the HOH, the likelier; low-strategy HOHs almost never try it. It only works if the Veto is used and the target isn't the Veto winner.
+- **Obvious duos:** a strategic HOH may nominate a showmance / bromance / best-friends pair to split them. Only pairs that are actually tightly bonded qualify, and the HOH must not be allied with them.
+- Most weeks use the normal nomination logic. Not used in Week 1, double-eviction rounds or the Final 4 week.
+
+## Prizes
+Winner $750,000 · Runner-up $75,000 · America's Favorite Player $50,000
