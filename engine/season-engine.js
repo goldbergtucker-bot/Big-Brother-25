@@ -33,7 +33,7 @@
 
   function snapshot(s){return {
     phase:s.phase,week:s.week,currentHOH:s.currentHOH,originalHOH:s.originalHOH||null,
-    nominees:(s.nominees||[]).slice(),intendedTarget:s.intendedTarget||null,targetHistory:(s.targetHistory||[]).slice(),
+    nominees:(s.nominees||[]).slice(),intendedTarget:s.intendedTarget||null,backdoorTargetId:s.backdoorTargetId||null,targetHistory:(s.targetHistory||[]).slice(),
     povPlayers:(s.povPlayers||[]).slice(),vetoWinners:(s.vetoWinners||[]).slice(),evictionVotes:(s.evictionVotes||[]).slice(),evicted:(s.evicted||[]).slice(),jury:(s.jury||[]).slice(),
     premiereGroups:JSON.parse(JSON.stringify(s.premiereGroups||[])),
     netherRegion:JSON.parse(JSON.stringify(s.netherRegion||{history:[]})),
@@ -99,13 +99,112 @@
     }
     return noms;
   }
-  function logNominations(s,week,hoh,noms,title){
+  function logNominations(s,week,hoh,noms,title,strat){
     noms.forEach(n=>n.nominated=true);
     s.nominees=noms.map(n=>n.id);
+    const backdoor=strat?.type==="backdoor"?strat:null;
     const plan=planTarget(s,hoh,noms);
-    s.intendedTarget=plan.text;s.targetHistory=[{text:plan.text,reason:"Initial target"}];
-    log(s,{week,phase:s.phase,type:"nominations",hohId:hoh.id,nomineeIds:s.nominees,intendedTarget:s.intendedTarget,targetHistory:s.targetHistory,title:title||"Nomination Ceremony",lines:[`${displayName(hoh)} nominates ${noms.map(displayName).join(" and ")} for eviction.`]});
+    s.backdoorTargetId=backdoor?backdoor.targetId:null;
+    const targetName=backdoor?displayName(hg(s,backdoor.targetId)):plan.text;
+    s.intendedTarget=targetName;s.targetHistory=[{text:targetName,reason:backdoor?`Backdoor plan (${backdoor.reason})`:"Initial target"}];
+    const lines=[`${displayName(hoh)} nominates ${noms.map(displayName).join(" and ")} for eviction.`];
+    if(strat?.line)lines.push(strat.line);
+    log(s,{week,phase:s.phase,type:"nominations",hohId:hoh.id,nomineeIds:s.nominees,intendedTarget:s.intendedTarget,targetHistory:s.targetHistory,backdoorTargetId:s.backdoorTargetId,strategy:strat?.type||null,strategyReason:strat?.reason||null,title:title||"Nomination Ceremony",lines});
   }
+
+  /* ------------- STRATEGIC NOMINATIONS: BACKDOORS & OBVIOUS DUOS -------------
+   * Both are OPTIONAL tools that only a strategic HOH will occasionally reach for.
+   * Most weeks the HOH simply nominates the way they always did.
+   *  - Backdoor: nominate two pawns and hope the Veto is used so the real target goes up as the
+   *    replacement. Used against strong competitors (a nominee is guaranteed a Veto spot and
+   *    would likely win it and save themselves; a non-nominee only has a random chance to even
+   *    play), opposing strategic players and personal rivals.
+   *  - Duo: nominate two obviously bonded houseguests (showmance / bromance / best friends)
+   *    to split them up or force one to turn on the other.
+   */
+  const N=v=>Number.isFinite(Number(v))?Number(v):50;
+  const relOf=(s,a,b)=>s.relationships?.[a]?.[b]||{};
+  function planBackdoor(s,hoh,pool){
+    const hs=N(hoh.ratings?.strategic);
+    const elig=pool.filter(p=>p.id!==hoh.id&&!p.safe);
+    if(living(s).length<6||elig.length<4)return null;
+    const ranked=elig.map(t=>{
+      const r=relOf(s,hoh.id,t.id);
+      const ally=R().isAllyOf?R().isAllyOf(s,hoh.id,t.id):false;
+      const comp=(N(t.ratings?.physical)+N(t.ratings?.mental))/2;
+      const strat=N(t.ratings?.strategic);
+      const rivalry=N(r.rivalry||0);
+      const bond=R().bondScore?R().bondScore(s,hoh.id,t.id):50;
+      let score=comp*.42+strat*.30+rivalry*.30-bond*.22+(ally?-40:12);
+      let reason="a major game threat";
+      if(!ally&&comp>=68){reason="a competition threat who would likely win the Veto if nominated";}
+      else if(!ally&&strat>=70){reason="an opposing strategic threat";}
+      else if(rivalry>=45){reason="a personal rival";}
+      return{t,score,reason,ally,comp,strat,rivalry};
+    }).filter(x=>!x.ally&&(x.comp>=68||x.strat>=70||x.rivalry>=45)).sort((a,b)=>b.score-a.score);
+    if(!ranked.length)return null;
+    const best=ranked[0];
+    // Only strategic HOHs go for it, and even then only some of the time.
+    const chance=clamp(0.015+Math.max(0,hs-40)/100*0.55+Math.max(0,best.score-55)/100*0.15,0,0.5);
+    if(Math.random()>=chance)return null;
+    // Pawns: low-threat houseguests who are not the target (and not the HOH's closest allies when avoidable).
+    const rest=elig.filter(p=>p.id!==best.t.id);
+    const pawns=rest.map(p=>{
+      const threat=(N(p.ratings?.physical)+N(p.ratings?.mental)+N(p.ratings?.strategic))/3;
+      const bond=R().bondScore?R().bondScore(s,hoh.id,p.id):50;
+      const ally=R().isAllyOf?R().isAllyOf(s,hoh.id,p.id):false;
+      return{p,score:(100-threat)*.55-bond*.20-(ally?25:0)+Math.random()*14};
+    }).sort((a,b)=>b.score-a.score).slice(0,2).map(x=>x.p);
+    if(pawns.length<2)return null;
+    const t=best.t;
+    return{type:"backdoor",targetId:t.id,noms:pawns,reason:best.reason,
+      line:`Strategy: ${displayName(hoh)} is planning to backdoor ${displayName(t)}, ${best.reason}, by putting up pawns and hoping the Veto is used. A non-nominee has only a random chance of even playing in the Veto.`};
+  }
+  function planDuoNomination(s,hoh,pool){
+    const hs=N(hoh.ratings?.strategic);
+    if(hs<=40||living(s).length<5)return null;
+    const elig=pool.filter(p=>p.id!==hoh.id&&!p.safe);
+    const isAlly=(a,b)=>R().isAllyOf?R().isAllyOf(s,a,b):false;
+    let best=null;
+    for(let i=0;i<elig.length;i++)for(let j=i+1;j<elig.length;j++){
+      const a=elig[i],b=elig[j];
+      if(isAlly(hoh.id,a.id)||isAlly(hoh.id,b.id))continue;
+      const ab=relOf(s,a.id,b.id),ba=relOf(s,b.id,a.id);
+      const friend=(N(ab.friendship)+N(ba.friendship))/2,trust=(N(ab.trust)+N(ba.trust))/2;
+      const attraction=Math.min(N(ab.attraction||0),N(ba.attraction||0));
+      const showmance=attraction>=60&&friend>=55;
+      const strength=showmance?Math.max(80,(friend+trust)/2):(friend*.55+trust*.45);
+      const allied=isAlly(a.id,b.id);
+      if(!(showmance||(friend>=72&&trust>=65)))continue;
+      const bothMale=a.gender==="male"&&b.gender==="male";
+      const kind=showmance?"showmance":bothMale?"bromance":"best friends";
+      const pairThreat=(N(a.ratings?.strategic)+N(b.ratings?.strategic)+N(a.ratings?.physical)+N(b.ratings?.physical)+N(a.ratings?.mental)+N(b.ratings?.mental))/6;
+      const score=strength+pairThreat*.25+(allied?6:0);
+      if(!best||score>best.score)best={a,b,kind,strength,score,pairThreat};
+    }
+    if(!best)return null;
+    const chance=clamp(Math.max(0,hs-40)/100*0.5*(best.strength/80)+Math.max(0,best.pairThreat-60)/100*0.05,0,0.35);
+    if(Math.random()>=chance)return null;
+    const why=best.kind==="showmance"?"to split up the showmance and force one to turn on the other":best.kind==="bromance"?"to break up the bromance and see which one the house sends home":"to split up the best friends and test their loyalty";
+    return{type:"duo",noms:[best.a,best.b],reason:best.kind,
+      line:`Strategy: ${displayName(hoh)} nominates the obvious ${best.kind} duo ${why}.`};
+  }
+  // Standard nomination choice with the optional strategic plays layered on top.
+  function chooseNominationPlan(s,hoh,pool,week,allowStrategy=true){
+    if(allowStrategy&&week>=2){
+      const bd=planBackdoor(s,hoh,pool);
+      if(bd)return bd;
+      const duo=planDuoNomination(s,hoh,pool);
+      if(duo)return duo;
+    }
+    return{type:null,noms:chooseNominees(s,hoh,pool)};
+  }
+  function nominateWithStrategy(s,week,hoh,pool,title,allowStrategy=true){
+    const plan=chooseNominationPlan(s,hoh,pool,week,allowStrategy);
+    logNominations(s,week,hoh,plan.noms,title,plan.type?plan:null);
+    return plan;
+  }
+
   function selectPOVPlayers(s,week,pool,type,opts={}){
     const noms=s.nominees.map(id=>hg(s,id)).filter(Boolean),hoh=hg(s,s.currentHOH);
     const base=pool||living(s);
@@ -136,18 +235,21 @@
     const hoh=hg(s,s.currentHOH),winner=veto.winner;
     const decision=R().decideVetoUse(s,winner,hoh,noms);
     if(!decision.use){
-      log(s,{week,phase:s.phase,type:"veto-ceremony",hohId:hoh.id,winnerId:winner.id,nomineeIds:s.nominees,finalNomineeIds:s.nominees,vetoUsed:false,title:"Veto Ceremony — Not Used",lines:[`${displayName(winner)} does not use the Power of Veto.`]});
+      log(s,{week,phase:s.phase,type:"veto-ceremony",hohId:hoh.id,winnerId:winner.id,nomineeIds:s.nominees,finalNomineeIds:s.nominees,vetoUsed:false,title:"Veto Ceremony — Not Used",lines:[`${displayName(winner)} does not use the Power of Veto.`,...(s.backdoorTargetId?[`The backdoor plan fizzles: ${displayName(hg(s,s.backdoorTargetId))} stays safe because the Veto was not used.`]:[])]});
       return;
     }
     const saved=noms.find(n=>n.id===decision.saveId)||noms[0];
     saved.nominated=false;
     const base=eligiblePool||living(s);
     const pool=base.filter(p=>p.id!==hoh.id&&!p.safe&&!noms.some(n=>n.id===p.id)&&p.id!==saved.id&&p.id!==winner.id);
-    const replacement=R().pickReplacement?R().pickReplacement(s,hoh,pool,noms.map(n=>n.id)):pick(pool);
+    let replacement=null,backdoorWorked=false;
+    const bdTarget=s.backdoorTargetId?pool.find(p=>p.id===s.backdoorTargetId):null;
+    if(bdTarget){replacement=bdTarget;backdoorWorked=true;}   // planned backdoor: the real target goes up
+    else replacement=R().pickReplacement?R().pickReplacement(s,hoh,pool,noms.map(n=>n.id)):pick(pool);
     let finalNoms=noms.filter(n=>n.id!==saved.id);
     if(replacement){replacement.nominated=true;finalNoms.push(replacement);}
     s.nominees=finalNoms.map(n=>n.id);
-    log(s,{week,phase:s.phase,type:"veto-ceremony",hohId:hoh.id,winnerId:winner.id,nomineeIds:s.nominees,finalNomineeIds:s.nominees,vetoUsed:true,title:"Veto Ceremony — Used",lines:[`${displayName(winner)} uses the Power of Veto on ${displayName(saved)}${replacement?`; ${displayName(hoh)} names ${displayName(replacement)} as the replacement nominee.`:"."}`]});
+    log(s,{week,phase:s.phase,type:"veto-ceremony",hohId:hoh.id,winnerId:winner.id,nomineeIds:s.nominees,finalNomineeIds:s.nominees,vetoUsed:true,title:"Veto Ceremony — Used",lines:[`${displayName(winner)} uses the Power of Veto on ${displayName(saved)}${replacement?`; ${displayName(hoh)} names ${displayName(replacement)} as the replacement nominee.`:"."}`,...(backdoorWorked?[`The backdoor plan works: ${displayName(replacement)} was the HOH's real target all along.`]:[])]});
   }
   function runVetoCycle(s,week,pool,type,opts={}){
     const povPool=selectPOVPlayers(s,week,pool,type,opts);
@@ -199,7 +301,7 @@
     const evictedVoteCount=counts[evictedId];
     const stayVoteCount=others.length===1?counts[others[0].id]:0;
     log(s,{week,phase:s.phase,type:"eviction",evictedId:evicted.id,voteCounts:counts,evictedVoteCount,stayVoteCount,tieBreakVoteId,nomineeIds:noms.map(n=>n.id),title:"Eviction",lines:[`By a vote of ${evictedVoteCount}-${stayVoteCount}, ${displayName(evicted)}, you have been evicted.`,...(tieBreakVoteId?[`${displayName(hoh)} broke the tie and voted to evict ${displayName(evicted)}.`]:[]),evicted.juryMember?`${displayName(evicted)} joins the jury.`:`${displayName(evicted)} finishes in ${ordinal(evicted.placement)} place.`]});
-    s.nominees=[];s.povPlayers=[];s.vetoWinners=[];s.evictionVotes=[];
+    s.nominees=[];s.povPlayers=[];s.vetoWinners=[];s.evictionVotes=[];s.backdoorTargetId=null;
     return evicted;
   }
 
@@ -351,8 +453,7 @@
       log(s,{week,phase:"standard",type:"multiverse-note",label:"HUMILI-WEEK",winnerId:hoh.id,participants:[hoh.id],title:"Humili-Week",lines:[`Everyone except ${displayName(hoh)} is a Have-Not this week, taking turns sleeping in the Have-Not Room.`,`Houseguests must announce whenever they use the bathroom. If the Stink-o-meter ever hits 10/10, everyone wears gas masks until the air is no longer stinky.`,`At the nomination ceremony the HOH names the safe houseguests by pieing them in the face.`]});
     }
     const nether=CFG().netherRegionWeeks.includes(week)?netherPhaseOne(s,week,comp,hoh):null;
-    const noms=chooseNominees(s,hoh,living(s));
-    logNominations(s,week,hoh,noms,week===6?"Nomination Ceremony — Pie in the Face":"Nomination Ceremony");
+    nominateWithStrategy(s,week,hoh,living(s),week===6?"Nomination Ceremony — Pie in the Face":"Nomination Ceremony");
     netherPhaseTwo(s,week,hoh,nether);
     const povPool=living(s).filter(p=>!p.netherRegionIneligiblePOV||p.id===hoh.id||s.nominees.includes(p.id));
     runVetoCycle(s,week,povPool,"pov");
@@ -493,8 +594,7 @@
     s.comicWeek={week,invisibleHohId:hoh.id};
     log(s,{week,phase:"standard",type:"hoh",winnerId:hoh.id,participants:pool.map(p=>p.id),competition:comp,title:`Head of Household — ${comp.label}`,lines:[`${displayName(hoh)} wins HOH.`]});
     log(s,{week,phase:"standard",type:"multiverse-note",label:"POWER OF INVISIBILITY",winnerId:hoh.id,participants:[hoh.id],title:"BB Power of Invisibility",lines:[`Under the Power of Invisibility, ${displayName(hoh)} completes their reign in secret.`,`Because of this, ${displayName(hoh)} is allowed to compete in next week's HOH despite normally sitting out.`]});
-    const noms=chooseNominees(s,hoh,living(s));
-    logNominations(s,week,hoh,noms);
+    nominateWithStrategy(s,week,hoh,living(s),"Nomination Ceremony");
     const v1=runVetoCycle(s,week,living(s),"pov",{field:"all",title:"POV Players — All Houseguests",line:"Under the Power of Multiplicity every remaining houseguest competes in the first Veto."});
     log(s,{week,phase:"standard",type:"multiverse-note",label:"POWER OF MULTIPLICITY",winnerId:v1.winner.id,participants:[v1.winner.id],title:"BB Power of Multiplicity",lines:[`The Power of Multiplicity puts a second Power of Veto up for grabs this week.`,`${displayName(v1.winner)} won the first Veto and is barred from playing in the second.`]});
     const field2=living(s).filter(p=>p.id!==v1.winner.id);
@@ -510,12 +610,12 @@
     const afpCandidates=s.houseguests.filter(h=>!h.expelled);
     const afpScores=afpCandidates.map(h=>{const others=afpCandidates.filter(x=>x.id!==h.id);const social=Number(h.ratings?.social||50),general=Number(h.ratings?.general||50);const avgRel=others.length?others.reduce((sum,o)=>sum+relationshipScore(s,h,o),0)/others.length:50;return {id:h.id,score:social*.45+general*.20+avgRel*.20+Math.random()*15};}).sort((a,b)=>b.score-a.score);
     const afpId=afpScores[0]?.id||winnerId;const raw={};afpScores.forEach(x=>raw[x.id]=Math.max(.5,x.score));const total=Object.values(raw).reduce((a,b)=>a+b,0)||1;const afpVotes={};Object.keys(raw).forEach(id=>afpVotes[id]=Math.max(1,Math.round(raw[id]/total*100000)));const voteTotal=Object.values(afpVotes).reduce((a,b)=>a+b,0);afpVotes[afpId]+=(100000-voteTotal);
-    s.finale={winnerId,runnerUpId:runnerId,thirdPlaceId:third.id,finalHohId:finalHoh.id,votes:tally,jurySize:jurors.length,prize:750000,runnerUpPrize:75000,americasFavoritePrize:25000,americasFavoriteId:afpId,americasFavoriteVotes:afpVotes};s.phase="complete";log(s,{week:"Final",phase:"finale",type:"winner",winnerId,runnerUpId:runnerId,thirdPlaceId:third.id,finalistIds:[winnerId,runnerId],afpId,afpVotes,title:`${displayName(hg(s,winnerId))} Wins Big Brother!`,lines:[`By a vote of ${tally[winnerId]}-${tally[runnerId]}, ${displayName(hg(s,winnerId))} wins Big Brother.`,`${displayName(hg(s,runnerId))} finishes as the Runner-Up and receives $75,000.`,`America's Favorite Player: ${displayName(hg(s,afpId))} wins $25,000.`]});}
+    s.finale={winnerId,runnerUpId:runnerId,thirdPlaceId:third.id,finalHohId:finalHoh.id,votes:tally,jurySize:jurors.length,prize:750000,runnerUpPrize:75000,americasFavoritePrize:50000,americasFavoriteId:afpId,americasFavoriteVotes:afpVotes};s.phase="complete";log(s,{week:"Final",phase:"finale",type:"winner",winnerId,runnerUpId:runnerId,thirdPlaceId:third.id,finalistIds:[winnerId,runnerId],afpId,afpVotes,title:`${displayName(hg(s,winnerId))} Wins Big Brother!`,lines:[`By a vote of ${tally[winnerId]}-${tally[runnerId]}, ${displayName(hg(s,winnerId))} wins Big Brother.`,`${displayName(hg(s,runnerId))} finishes as the Runner-Up and receives $75,000.`,`America's Favorite Player: ${displayName(hg(s,afpId))} wins $50,000.`]});}
 
   function simulateSeason(s,config){
     ensureState(s);
     s.history=[];s.jury=[];s.evicted=[];s.evictionVotes=[];s.nominees=[];s.povPlayers=[];s.vetoWinners=[];
-    s.currentHOH=null;s.originalHOH=null;s.finale=null;s._priorHohIds=[];
+    s.currentHOH=null;s.originalHOH=null;s.finale=null;s._priorHohIds=[];s.backdoorTargetId=null;
     s.premiereGroups=[];s.netherRegion={history:[]};s.invincibility=null;s.zombies=null;s.comicWeek=null;
     s._departureOrder=[];
     s.season.evictionCount=0;s.season.castSize=s.houseguests.length;s.teams=[];
